@@ -1,1 +1,108 @@
-<h1>Nexus vlv</h1>
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import About from './components/About.svelte';
+  import BranchPicker from './components/BranchPicker.svelte';
+  import ConfirmDialog from './components/ConfirmDialog.svelte';
+  import RepoGrid from './components/RepoGrid.svelte';
+  import Settings from './components/Settings.svelte';
+  import Sidebar from './components/Sidebar.svelte';
+  import TabBar from './components/TabBar.svelte';
+  import Toasts from './components/Toasts.svelte';
+  import { api } from './lib/api';
+  import { app } from './lib/app.svelte';
+  import { language } from './lib/i18n.svelte';
+  import { terminals } from './lib/terminals.svelte';
+  import './app.css';
+
+  const systemLight = matchMedia('(prefers-color-scheme: light)');
+  let light = $state(systemLight.matches);
+
+  const menu: Record<string, () => unknown> = {
+    about: () => (app.dialog = 'about'),
+    settings: () => (app.dialog = 'settings'),
+    quit: () => app.quit(),
+    'add-project': () => app.addProject(),
+    'new-tab': () => app.addTab(),
+    'close-tab': () => app.closeTab(app.tab.id),
+    refresh: () => app.refreshAll(),
+    'next-tab': () => app.stepTab(1),
+    'previous-tab': () => app.stepTab(-1),
+  };
+
+  onMount(() => {
+    const onScheme = () => (light = systemLight.matches);
+    systemLight.addEventListener('change', onScheme);
+    const listeners = [
+      api.onMenu((id) => {
+        // A question on screen must be answered first.
+        if (!app.confirm) menu[id]?.();
+      }),
+      api.onReposChanged((repos) => repos.forEach((r) => app.refresh(r))),
+      api.onTerminalExit((id) => terminals.ended(id)),
+      api.onClose(() => app.prepareToClose()),
+    ];
+    void app.start();
+    return () => {
+      systemLight.removeEventListener('change', onScheme);
+      listeners.forEach(async (stop) => (await stop)());
+    };
+  });
+
+  $effect(() => {
+    const { theme, fontSize } = app.settings;
+    const mode = theme === 'system' ? (light ? 'light' : 'dark') : theme;
+    document.documentElement.dataset.theme = mode;
+    document.documentElement.style.setProperty('--text', `${fontSize}px`);
+    terminals.restyle(fontSize);
+  });
+  $effect(() => {
+    language.current = app.settings.language;
+    document.documentElement.lang = app.settings.language;
+    if (app.ready) void api.setMenuLanguage(app.settings.language === 'es').catch((e) => app.fail(e));
+  });
+  $effect(() => {
+    if (app.ready) app.scheduleSave(app.snapshot());
+  });
+  // Only the repositories on screen are watched; the rest refresh on focus.
+  const visible = $derived(app.tab.repos.join('\n'));
+  $effect(() => {
+    if (!app.ready) return;
+    const repos = visible ? visible.split('\n') : [];
+    void api.watch(repos).catch((e) => app.fail(e));
+    repos.forEach((r) => void app.refresh(r));
+  });
+  $effect(() => {
+    const minutes = app.settings.autoFetch;
+    if (!minutes) return;
+    const timer = setInterval(() => {
+      for (const r of app.tab.repos) if (!app.repos[r]?.busy && app.repos[r]?.status?.hasRemote) void app.fetch(r, true);
+    }, minutes * 60_000);
+    return () => clearInterval(timer);
+  });
+</script>
+
+<svelte:window onfocus={() => app.ready && app.refreshAll()} oncontextmenu={(e) => { if (!(e.target as Element).closest('.selectable, input, textarea, .monaco-editor, .terminal-host')) e.preventDefault(); }} />
+
+<div class="shell">
+  <Sidebar />
+  <main>
+    <TabBar />
+    {#if app.ready}<RepoGrid />{/if}
+  </main>
+</div>
+
+{#if app.diff}
+  {#await import('./components/DiffModal.svelte') then { default: DiffModal }}
+    {#if app.diff}<DiffModal diff={app.diff} />{/if}
+  {/await}
+{/if}
+{#if app.branchPicker}<BranchPicker repo={app.branchPicker} />{/if}
+{#if app.dialog === 'settings'}<Settings />{/if}
+{#if app.dialog === 'about'}<About />{/if}
+{#if app.confirm}<ConfirmDialog confirm={app.confirm} />{/if}
+<Toasts />
+
+<style>
+  .shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); height: 100%; }
+  main { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+</style>

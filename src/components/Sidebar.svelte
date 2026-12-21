@@ -1,0 +1,91 @@
+<script lang="ts">
+  import { ChevronDown, ChevronRight, FolderGit2, FolderPlus, Info, Search, Settings } from '@lucide/svelte';
+  import { app } from '../lib/app.svelte';
+  import { t } from '../lib/i18n.svelte';
+  import type { Project } from '../lib/types';
+  import Menu from './Menu.svelte';
+
+  let query = $state('');
+  const q = $derived(query.trim().toLowerCase());
+  const list = (p: Project) =>
+    (app.found[p.id] ?? []).filter((r) => !q || r.name.toLowerCase().includes(q) || (app.repos[r.path]?.status?.branch ?? '').toLowerCase().includes(q));
+  const nothing = $derived(!!q && app.projects.every((p) => !list(p).length));
+</script>
+
+<aside>
+  <div class="top" data-tauri-drag-region></div>
+  <div class="tools">
+    <button class="primary row" onclick={() => app.addProject()}><FolderPlus size={15} />{t('addProject')}</button>
+    <label class="search"><Search size={14} /><input class="field" bind:value={query} placeholder={t('findRepo')} aria-label={t('findRepo')} spellcheck="false" /></label>
+  </div>
+  <div class="list">
+    {#each app.projects as project (project.id)}
+      {const repos = $derived(list(project))}
+      <section>
+        <header class="row">
+          <button class="name row grow" aria-expanded={!project.collapsed} title={project.path} onclick={() => (project.collapsed = !project.collapsed)}>
+            {#if project.collapsed}<ChevronRight size={14} />{:else}<ChevronDown size={14} />{/if}<span class="cut">{project.name}</span>
+          </button>
+          <Menu
+            label={t('options')}
+            items={[
+              { label: t('rescan'), run: () => app.scan(project) },
+              { label: project.worktrees ? t('hideWorktrees') : t('showWorktrees'), run: () => app.toggleWorktrees(project) },
+              { label: t('removeProject'), run: () => app.removeProject(project), danger: true, divider: true },
+            ]}
+          />
+        </header>
+        {#if app.found[project.id] === null}
+          <p class="note">{t('missingFolder')}</p>
+        {:else if app.found[project.id]?.length === 0}
+          <p class="note">{t('noRepos')}</p>
+        {/if}
+        {#if !project.collapsed || q}
+          {#each repos as repo (repo.path)}
+            {const state = $derived(app.repos[repo.path])}
+            {const changes = $derived(app.changes(repo.path))}
+            <label class="repo" title={repo.path}>
+              <input type="checkbox" checked={app.tab.repos.includes(repo.path)} onclick={(e) => { e.preventDefault(); void app.toggleRepo(repo.path); }} />
+              <span class="grow">
+                <span class="cut line">{repo.name}{#if repo.kind !== 'repo'}<small>{repo.kind}</small>{/if}</span>
+                <span class="cut line muted branch">{state?.error ? app.errorText(state.error, repo.path) : (state?.status?.branch ?? (state?.status?.head ? t('detached', { id: state.status.head.slice(0, 7) }) : ' '))}</span>
+              </span>
+              {#if changes}<b title={t('changes')}>{changes}</b>{/if}
+            </label>
+          {/each}
+        {/if}
+      </section>
+    {:else}
+      {#if app.ready}<div class="blank"><FolderGit2 size={30} strokeWidth={1.4} /><p>{t('noProjects')}</p></div>{/if}
+    {/each}
+    {#if nothing}<p class="note">{t('noMatch')}</p>{/if}
+  </div>
+  <footer class="row">
+    <button class="row" onclick={() => (app.dialog = 'settings')}><Settings size={15} />{t('settings')}</button>
+    <span class="grow"></span>
+    <button class="icon" aria-label={t('about')} title={t('about')} onclick={() => (app.dialog = 'about')}><Info size={16} /></button>
+  </footer>
+</aside>
+
+<style>
+  aside { display: grid; grid-template-rows: 40px auto minmax(0, 1fr) auto; background: var(--panel); border-right: 1px solid var(--line); }
+  .tools { display: grid; gap: 8px; padding: 0 12px 10px; }
+  .tools .primary { justify-content: center; padding: 6px; }
+  .search { position: relative; }
+  .search :global(svg) { position: absolute; left: 9px; top: 50%; translate: 0 -50%; color: var(--muted); }
+  .search input { padding-left: 28px; }
+  .list { overflow: auto; padding-bottom: 12px; }
+  header { padding: 6px 8px 2px 4px; }
+  .name { font-weight: 600; color: var(--muted); padding: 2px 4px; gap: 3px; }
+  .repo { display: flex; align-items: center; gap: 9px; padding: 4px 14px; }
+  .repo:hover { background: var(--raised); }
+  .repo:has(:checked) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .repo input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; flex: none; }
+  .line { display: block; line-height: 1.4; }
+  .branch { font-size: 0.92em; }
+  small { margin-left: 6px; color: var(--muted); font-size: 0.85em; }
+  b { color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+  .note { padding: 4px 14px; color: var(--muted); }
+  .blank { display: grid; justify-items: center; gap: 10px; padding: 40px 26px; text-align: center; color: var(--muted); }
+  footer { padding: 7px 8px; border-top: 1px solid var(--line); color: var(--muted); }
+</style>

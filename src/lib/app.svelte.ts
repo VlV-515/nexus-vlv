@@ -1,0 +1,434 @@
+/** Application state and every action the interface can start. */
+import { api, asError } from './api';
+import { language, messages, t, type Key } from './i18n.svelte';
+import { terminals } from './terminals.svelte';
+import type { AppError, CardLayout, DiffSource, FileChange, FoundRepo, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
+import { DEFAULT_SETTINGS, moveTo, newCard, newId, newTab, restore, sortRepos } from './workspace';
+
+const PAGE = 20;
+
+export interface Toast {
+  id: number;
+  kind: 'error' | 'info';
+  text: string;
+  detail: string;
+}
+
+export interface Confirm {
+  title: string;
+  body: string[];
+  action: string;
+  answer: (yes: boolean) => void;
+}
+
+export interface OpenDiff {
+  repo: string;
+  title: string;
+  source: DiffSource;
+  files: FileChange[];
+  index: number;
+  message: string;
+}
+
+export interface RepoState {
+  status?: Status;
+  error?: AppError;
+  logs: Partial<Record<LogScope, LogPage>>;
+  /** Running operation: fetch, pull, push, commit or switch. */
+  busy?: string;
+  message: string;
+}
+
+const count = (s?: Status) => (s ? s.staged.length + s.changes.length + s.conflicts.length : 0);
+
+class App {
+  ready = $state(false);
+  projects = $state<Project[]>([]);
+  /** Repositories found in each project; `null` when its folder is missing. */
+  found = $state<Record<string, FoundRepo[] | null>>({});
+  tabs = $state<Tab[]>([newTab()]);
+  activeTab = $state('');
+  settings = $state<Settings>({ ...DEFAULT_SETTINGS });
+  repos = $state<Record<string, RepoState>>({});
+  toasts = $state<Toast[]>([]);
+  confirm = $state<Confirm | null>(null);
+  diff = $state<OpenDiff | null>(null);
+  dialog = $state<'settings' | 'about' | null>(null);
+  branchPicker = $state<string | null>(null);
+  renaming = $state<string | null>(null);
+
+  tab = $derived(this.tabs.find((t) => t.id === this.activeTab) ?? this.tabs[0]);
+  names = $derived(new Map(Object.values(this.found).flatMap((list) => (list ?? []).map((r) => [r.path, r.name] as const))));
+  order = $derived(
+    sortRepos(this.tab.repos, this.tab.sort, (path) => {
+      const status = this.repos[path]?.status;
+      return {
+        name: this.name(path),
+        project: this.projects.findIndex((p) => path === p.path || path.startsWith(`${p.path}/`)),
+        branch: status?.branch ?? '',
+        changes: count(status),
+        lastCommit: status?.lastCommit ?? 0,
+      };
+    }),
+  );
+
+  #running = new Map<string, Promise<void>>();
+  #again = new Set<string>();
+  #operations = new Map<string, Promise<boolean>>();
+  #saveTimer: ReturnType<typeof setTimeout> | undefined;
+  #logKeys = new Map<string, string>();
+  #toast = 0;
+
+  name = (path: string) => this.names.get(path) ?? path.split('/').pop() ?? path;
+  changes = (path: string) => count(this.repos[path]?.status);
+  /** State of a repository that is already registered. */
+  repo = (path: string): RepoState => this.repos[path] ?? { logs: {}, message: '' };
+  card = (path: string): CardLayout => this.tab.cards[path];
+
+  // ---- Start, save and close
+
+  async start() {
+    try {
+      const saved = restore(await api.loadState());
+      this.projects = saved.projects;
+      this.tabs = saved.tabs;
+      this.activeTab = saved.activeTab;
+      this.settings = saved.settings;
+      for (const tab of saved.tabs) tab.repos.forEach((r) => this.#register(r));
+    } catch (error) {
+      this.fail(error);
+    }
+    if (!this.activeTab) this.activeTab = this.tabs[0].id;
+    language.current = this.settings.language;
+    this.ready = true;
+    await Promise.all(this.projects.map((p) => this.scan(p)));
+  }
+
+  /** Called whenever something that must survive a restart changes. */
+  scheduleSave(snapshot: string) {
+    clearTimeout(this.#saveTimer);
+    this.#saveTimer = setTimeout(() => this.#save(snapshot), 250);
+  }
+
+  snapshot = () => JSON.stringify({ version: 1, projects: this.projects, tabs: this.tabs, activeTab: this.activeTab, settings: this.settings });
+
+  async #save(snapshot: string) {
+    try {
+      await api.saveState(JSON.parse(snapshot));
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  /** Asks about running terminals and saves. Returns whether to close. */
+  async prepareToClose(): Promise<boolean> {
+    if (!(await this.#endTerminals(terminals.ids()))) return false;
+    clearTimeout(this.#saveTimer);
+    await this.#save(this.snapshot());
+    return true;
+  }
+
+  async quit() {
+    if (await this.prepareToClose()) await api.quit();
+  }
+
+  // ---- Messages
+
+  notify(text: string, kind: Toast['kind'] = 'info', detail = '') {
+    const id = ++this.#toast;
+    this.toasts.push({ id, kind, text, detail });
+    // Errors stay until dismissed: they usually need to be read.
+    if (kind === 'info') setTimeout(() => this.dismiss(id), 3500);
+  }
+
+  dismiss(id: number) {
+    this.toasts = this.toasts.filter((t) => t.id !== id);
+  }
+
+  errorText(error: AppError, repo = '') {
+    const key = `error.${error.code}`;
+    return t((key in messages ? key : 'error.other') as Key, { name: repo ? this.name(repo) : 'Git' });
+  }
+
+  fail(error: unknown, repo = '') {
+    const e = asError(error);
+    this.notify(this.errorText(e, repo), 'error', e.detail);
+  }
+
+  ask(title: string, body: string[], action: string): Promise<boolean> {
+    this.confirm?.answer(false);
+    return new Promise((done) => {
+      this.confirm = {
+        title,
+        body,
+        action,
+        answer: (yes) => {
+          this.confirm = null;
+          done(yes);
+        },
+      };
+    });
+  }
+
+  // ---- Projects
+
+  async addProject() {
+    try {
+      const path = await api.pickFolder(t('addProject'));
+      if (!path) return;
+      const known = this.projects.find((p) => p.path === path);
+      if (known) return await this.scan(known);
+      this.projects.push({ id: newId(), path, name: path.split('/').pop() || path, worktrees: false, collapsed: false });
+      await this.scan(this.projects[this.projects.length - 1]);
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  async scan(project: Project) {
+    try {
+      const list = await api.discover(project.path, project.worktrees);
+      this.found[project.id] = list;
+      list.forEach((r) => this.#register(r.path));
+      await Promise.all(list.map((r) => this.refresh(r.path)));
+    } catch (error) {
+      this.found[project.id] = null;
+      if (asError(error).code !== 'missing_folder') this.fail(error);
+    }
+  }
+
+  async toggleWorktrees(project: Project) {
+    project.worktrees = !project.worktrees;
+    await this.scan(project);
+  }
+
+  async removeProject(project: Project) {
+    if (!(await this.ask(t('removeProjectTitle', { name: project.name }), [t('removeProjectBody')], t('removeProject')))) return;
+    // A repository can also belong to another project with a nested folder.
+    const kept = new Set(Object.entries(this.found).flatMap(([id, list]) => (id === project.id ? [] : (list ?? []).map((r) => r.path))));
+    const gone = (path: string) => (path === project.path || path.startsWith(`${project.path}/`)) && !kept.has(path);
+    const ids = this.tabs.flatMap((tab) => tab.repos.filter(gone).map((r) => terminals.id(tab.id, r)));
+    if (!(await this.#endTerminals(ids))) return;
+    for (const tab of this.tabs) tab.repos.filter(gone).forEach((r) => this.#take(tab, r));
+    this.projects = this.projects.filter((p) => p.id !== project.id);
+    delete this.found[project.id];
+  }
+
+  #register(path: string) {
+    this.repos[path] ??= { logs: {}, message: '' };
+  }
+
+  // ---- Tabs and cards
+
+  addTab() {
+    const tab = newTab();
+    this.tabs.push(tab);
+    this.activeTab = tab.id;
+  }
+
+  async closeTab(id: string) {
+    const tab = this.tabs.find((t) => t.id === id);
+    if (!tab || !(await this.#endTerminals(tab.repos.map((r) => terminals.id(id, r))))) return;
+    const index = this.tabs.findIndex((t) => t.id === id);
+    const rest = this.tabs.filter((t) => t.id !== id);
+    if (!rest.length) rest.push(newTab());
+    if (this.activeTab === id) this.activeTab = rest[Math.min(index, rest.length - 1)].id;
+    this.tabs = rest;
+  }
+
+  stepTab(step: number) {
+    const index = this.tabs.indexOf(this.tab);
+    this.activeTab = this.tabs[(index + step + this.tabs.length) % this.tabs.length].id;
+  }
+
+  renameTab(id: string, name: string) {
+    const tab = this.tabs.find((t) => t.id === id);
+    if (tab && name.trim()) tab.name = name.trim();
+    this.renaming = null;
+  }
+
+  moveTab(id: string, target: string) {
+    const ids = moveTo(this.tabs.map((t) => t.id), id, target);
+    this.tabs = ids.map((i) => this.tabs.find((t) => t.id === i)!);
+  }
+
+  async toggleRepo(path: string) {
+    const tab = this.tab;
+    if (!tab.repos.includes(path)) {
+      this.#register(path);
+      tab.cards[path] = newCard();
+      tab.repos.push(path);
+    } else if (await this.#endTerminals([terminals.id(tab.id, path)])) {
+      this.#take(tab, path);
+    }
+  }
+
+  #take(tab: Tab, path: string) {
+    tab.repos = tab.repos.filter((r) => r !== path);
+    delete tab.cards[path];
+  }
+
+  setSort(sort: Sort) {
+    this.tab.sort = sort;
+  }
+
+  /** Dragging keeps what is on screen and makes it the custom order. */
+  moveCard(path: string, target: string) {
+    this.tab.repos = moveTo(this.order, path, target);
+    this.tab.sort = 'custom';
+  }
+
+  stepCard(path: string, step: number) {
+    const target = this.order[this.order.indexOf(path) + step];
+    if (target) this.moveCard(path, target);
+  }
+
+  // ---- Repository data
+
+  /** Reads a repository. Calls made while one is running become a single extra read. */
+  refresh(path: string): Promise<void> {
+    const running = this.#running.get(path);
+    if (running) {
+      this.#again.add(path);
+      return running;
+    }
+    const work = (async () => {
+      do {
+        this.#again.delete(path);
+        await this.#read(path);
+      } while (this.#again.has(path));
+    })().finally(() => this.#running.delete(path));
+    this.#running.set(path, work);
+    return work;
+  }
+
+  async #read(path: string) {
+    this.#register(path);
+    const repo = this.repos[path];
+    try {
+      repo.status = await api.status(path);
+      repo.error = undefined;
+    } catch (error) {
+      repo.error = asError(error);
+      return;
+    }
+    if (this.tab.repos.includes(path)) await this.loadLogs(path);
+  }
+
+  /** Loads the history again only when commits or the remote moved. */
+  async loadLogs(path: string) {
+    const repo = this.repos[path];
+    const s = repo?.status;
+    if (!s) return;
+    const key = [s.head, s.branch, s.upstream, s.ahead, s.behind].join('|');
+    if (this.#logKeys.get(path) === key) return;
+    try {
+      const [unpushed, pushed] = await Promise.all([api.log(path, 'unpushed', 0, PAGE), api.log(path, 'pushed', 0, PAGE)]);
+      repo.logs = { unpushed, pushed };
+      this.#logKeys.set(path, key);
+    } catch (error) {
+      this.fail(error, path);
+    }
+  }
+
+  async moreLogs(path: string, scope: LogScope) {
+    const key = this.#logKeys.get(path);
+    const page = this.repos[path]?.logs[scope];
+    if (!page) return;
+    try {
+      const next = await api.log(path, scope, page.commits.length, PAGE);
+      // The history may have been replaced while this page was loading.
+      if (this.#logKeys.get(path) === key) this.repos[path].logs[scope] = { commits: [...page.commits, ...next.commits], hasMore: next.hasMore };
+    } catch (error) {
+      this.fail(error, path);
+    }
+  }
+
+  refreshAll = () => Promise.all(Object.keys(this.repos).filter((p) => this.names.has(p) || this.tab.repos.includes(p)).map((p) => this.refresh(p)));
+
+  /** Runs an operation, shows its error and reads the repository again. */
+  run(path: string, busy: string, work: () => Promise<void>, quiet = false): Promise<boolean> {
+    // Actions on one repository wait for each other instead of being lost.
+    const next = (this.#operations.get(path) ?? Promise.resolve(true)).then(() => this.#perform(path, busy, work, quiet));
+    this.#operations.set(path, next);
+    return next;
+  }
+
+  async #perform(path: string, busy: string, work: () => Promise<void>, quiet: boolean): Promise<boolean> {
+    const repo = this.repos[path];
+    repo.busy = busy;
+    try {
+      await work();
+      return true;
+    } catch (error) {
+      if (!quiet) this.fail(error, path);
+      return false;
+    } finally {
+      repo.busy = undefined;
+      await this.refresh(path);
+    }
+  }
+
+  fetch = (path: string, quiet = false) => this.run(path, 'fetch', () => api.fetch(path), quiet);
+  pull = (path: string) => this.run(path, 'pull', () => api.pull(path));
+  push = (path: string) => this.run(path, 'push', () => api.push(path));
+  stage = (path: string, files: FileChange[]) => this.run(path, 'stage', () => api.stage(path, files.map((f) => f.path)));
+  // Both ends of a rename leave the index together.
+  unstage = (path: string, files: FileChange[]) => this.run(path, 'stage', () => api.unstage(path, files.flatMap((f) => (f.kind === 'renamed' && f.from ? [f.path, f.from] : [f.path]))));
+  switchBranch = (path: string, name: string, remote: boolean) => this.run(path, 'switch', () => api.switchBranch(path, name, remote));
+
+  async commit(path: string) {
+    const repo = this.repos[path];
+    const message = repo.message;
+    if (!message.trim() || !repo.status?.staged.length) return;
+    if (await this.run(path, 'commit', () => api.commit(path, message))) {
+      if (repo.message === message) repo.message = '';
+      this.notify(t('commitDone', { name: this.name(path) }));
+    }
+  }
+
+  async discard(path: string, files: FileChange[]) {
+    const fresh = files.filter((f) => f.kind === 'untracked').length;
+    const tracked = files.length - fresh;
+    const title = files.length === 1 ? t('discardTitle', { name: files[0].path.split('/').pop()! }) : t('discardManyTitle', { n: files.length });
+    const body = [tracked ? t('discardTracked', { n: tracked }) : '', fresh ? t('discardNew', { n: fresh }) : ''].filter(Boolean);
+    if (await this.ask(title, body, t('discard'))) await this.run(path, 'discard', () => api.discard(path, files.map((f) => f.path)));
+  }
+
+  // ---- Diff
+
+  openFile(repo: string, type: 'staged' | 'worktree' | 'conflict', files: FileChange[], index: number) {
+    this.diff = { repo, title: '', source: { type }, files: $state.snapshot(files), index, message: '' };
+  }
+
+  async openCommit(repo: string, id: string, title: string) {
+    try {
+      const detail = await api.commitDetail(repo, id);
+      this.diff = { repo, title, source: { type: 'commit', id, parent: detail.parent }, files: detail.files, index: 0, message: detail.message };
+    } catch (error) {
+      this.fail(error, repo);
+    }
+  }
+
+  // ---- Terminals
+
+  /** Asks first when something is running. Returns whether they were ended. */
+  async #endTerminals(ids: string[]): Promise<boolean> {
+    const open = ids.filter((id) => terminals.has(id));
+    if (!open.length) return true;
+    const busy = (await api.busyTerminals()).filter((id) => open.includes(id));
+    if (busy.length) {
+      const names = busy.map((id) => this.name(terminals.repo(id))).join(', ');
+      if (!(await this.ask(t('runningTitle'), [t('runningBody', { names })], t('endAll')))) return false;
+    }
+    await terminals.close(open);
+    return true;
+  }
+
+  async endTerminal(path: string) {
+    const tab = this.tab;
+    if (await this.#endTerminals([terminals.id(tab.id, path)])) tab.cards[path].terminal = false;
+  }
+}
+
+export const app = new App();
