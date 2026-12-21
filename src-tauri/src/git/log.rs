@@ -2,6 +2,7 @@ use super::runner;
 use super::status::{self, FileChange, Kind};
 use crate::error::{AppError, Result};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::Path;
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -33,7 +34,16 @@ pub struct Page {
 pub struct CommitDetail {
     pub message: String,
     pub parent: Option<String>,
-    pub files: Vec<FileChange>,
+    pub files: Vec<CommitFile>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CommitFile {
+    #[serde(flatten)]
+    pub change: FileChange,
+    /// Lines added and removed; `None` in binary files.
+    pub added: Option<u32>,
+    pub removed: Option<u32>,
 }
 
 const FORMAT: &str = "--format=%H%x1f%h%x1f%an%x1f%ct%x1f%P%x1f%D%x1f%s%x1e";
@@ -102,13 +112,34 @@ pub fn detail(repo: &Path, id: &str) -> Result<CommitDetail> {
     let text = runner::read_ok(repo, &["show", "-s", "--no-show-signature", "--format=%P%x1f%B", id])?.text();
     let (parents, message) = text.split_once('\x1f').unwrap_or(("", &text));
     let parent = parents.split_whitespace().next().map(str::to_string);
-    let mut args = vec!["diff-tree", "-r", "-M", "--no-commit-id", "--name-status", "-z"];
-    match &parent {
-        Some(parent) => args.extend([parent.as_str(), id]),
-        None => args.extend(["--root", id]),
+    let compare = |format| {
+        let ends = parent.as_deref().map_or(["--root", id], |parent| [parent, id]);
+        let args = [&["diff-tree", "-r", "-M", "--no-commit-id", "-z", format][..], &ends].concat();
+        runner::read_ok(repo, &args).map(|out| out.text())
+    };
+    let mut lines = parse_lines(&compare("--numstat")?);
+    let files = parse_names(&compare("--name-status")?)
+        .into_iter()
+        .map(|change| {
+            let (added, removed) = lines.remove(&change.path).unwrap_or_default();
+            CommitFile { change, added, removed }
+        })
+        .collect();
+    Ok(CommitDetail { message: message.trim().into(), parent, files })
+}
+
+/// Lines added and removed by path. Binary files have a dash instead of a number.
+fn parse_lines(text: &str) -> HashMap<String, (Option<u32>, Option<u32>)> {
+    let mut parts = text.split('\0');
+    let mut lines = HashMap::new();
+    while let Some(record) = parts.next() {
+        let mut fields = record.splitn(3, '\t');
+        let (Some(added), Some(removed), Some(path)) = (fields.next(), fields.next(), fields.next()) else { continue };
+        // A rename leaves the path empty and adds the old and new ones after it.
+        let path = if path.is_empty() { parts.nth(1).unwrap_or_default() } else { path };
+        lines.insert(path.to_string(), (added.parse().ok(), removed.parse().ok()));
     }
-    let names = runner::read_ok(repo, &args)?.text();
-    Ok(CommitDetail { message: message.trim().into(), parent: parent.clone(), files: parse_names(&names) })
+    lines
 }
 
 fn parse_names(text: &str) -> Vec<FileChange> {

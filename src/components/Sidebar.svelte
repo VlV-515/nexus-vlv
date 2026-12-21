@@ -3,7 +3,9 @@
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import type { Project } from '../lib/types';
+  import { SIDEBAR } from '../lib/workspace';
   import Menu from './Menu.svelte';
+  import Splitter from './Splitter.svelte';
 
   let query = $state('');
   const q = $derived(query.trim().toLowerCase());
@@ -18,6 +20,7 @@
 </script>
 
 <aside>
+  <Splitter label={t('resizePanel')} side="left" bind:value={app.settings.sidebarWidth} {...SIDEBAR} />
   <div class="top" data-tauri-drag-region></div>
   <div class="tools">
     <button class="primary row" onclick={() => app.addProject()}><FolderPlus size={15} />{t('addProject')}</button>
@@ -73,7 +76,7 @@
 </aside>
 
 <style>
-  aside { display: grid; grid-template-rows: 40px auto minmax(0, 1fr) auto; background: var(--panel); border-right: 1px solid var(--line); }
+  aside { position: relative; display: grid; grid-template-rows: 40px auto minmax(0, 1fr) auto; background: var(--panel); border-right: 1px solid var(--line); }
   .tools { display: grid; gap: 8px; padding: 0 12px 10px; }
   .tools .primary { justify-content: center; padding: 6px; }
   .search { position: relative; }

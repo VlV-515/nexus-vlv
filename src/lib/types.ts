@@ -44,7 +44,13 @@ export interface LogPage {
 export interface CommitDetail {
   message: string;
   parent: string | null;
-  files: FileChange[];
+  files: CommitFile[];
+}
+
+export interface CommitFile extends FileChange {
+  /** Lines added and removed; `null` in binary files. */
+  added: number | null;
+  removed: number | null;
 }
 
 export type DiffSource =
@@ -117,6 +123,9 @@ export interface Settings {
   fontSize: number;
   /** Minutes between automatic fetches; 0 turns it off. */
   autoFetch: number;
+  sidebarWidth: number;
+  /** Height of the panel with the terminals that belong to no repository. */
+  dockHeight: number;
 }
 
 export interface SavedState {

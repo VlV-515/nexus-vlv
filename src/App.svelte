@@ -7,6 +7,7 @@
   import Settings from './components/Settings.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import TabBar from './components/TabBar.svelte';
+  import TerminalDock from './components/TerminalDock.svelte';
   import Toasts from './components/Toasts.svelte';
   import { api } from './lib/api';
   import { app } from './lib/app.svelte';
@@ -25,6 +26,7 @@
     'new-tab': () => app.addTab(),
     'close-tab': () => app.closeTab(app.tab.id),
     refresh: () => app.refreshAll(),
+    terminal: () => app.toggleDock(),
     'next-tab': () => app.stepTab(1),
     'previous-tab': () => app.stepTab(-1),
   };
@@ -83,11 +85,12 @@
 
 <svelte:window onfocus={() => app.ready && app.refreshAll()} oncontextmenu={(e) => { if (!(e.target as Element).closest('.selectable, input, textarea, .monaco-editor, .terminal-host')) e.preventDefault(); }} />
 
-<div class="shell">
+<div class="shell" style:grid-template-columns="min({app.settings.sidebarWidth}px, 50vw) minmax(0, 1fr)">
   <Sidebar />
   <main>
     <TabBar />
     {#if app.ready}<RepoGrid />{/if}
+    {#if app.dock}<TerminalDock />{/if}
   </main>
 </div>
 
@@ -103,6 +106,6 @@
 <Toasts />
 
 <style>
-  .shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; }
-  main { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .shell { display: grid; grid-template-rows: minmax(0, 1fr); height: 100%; }
+  main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 </style>

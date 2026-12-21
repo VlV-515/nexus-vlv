@@ -7,8 +7,11 @@ import { api, asError } from './api';
 import { t } from './i18n.svelte';
 import { FONT, terminalTheme } from './theme';
 
+/** Marks the terminals that belong to no tab or repository. */
+const GLOBAL = 'global|';
+
 interface Session {
-  repo: string;
+  repo: string | null;
   element: HTMLElement;
   terminal: Terminal;
   fit: FitAddon;
@@ -20,7 +23,10 @@ class Terminals {
   #fontSize = 13;
 
   id = (tab: string, repo: string) => `${tab}|${repo}`;
-  repo = (id: string) => id.slice(id.indexOf('|') + 1);
+  globalId = (n: number) => GLOBAL + n;
+  repo = (id: string) => (id.startsWith(GLOBAL) ? null : id.slice(id.indexOf('|') + 1));
+  /** Name of a terminal without a repository. */
+  title = (id: string) => `${t('terminal')} ${id.slice(GLOBAL.length)}`;
   has = (id: string) => this.#sessions.has(id);
   ids = () => [...this.#sessions.keys()];
 

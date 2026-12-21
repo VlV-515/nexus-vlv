@@ -2,6 +2,7 @@
   import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronRight, CloudUpload, GitBranch, GripVertical, RefreshCw, SquareTerminal, TriangleAlert } from '@lucide/svelte';
   import { api } from '../lib/api';
   import { app } from '../lib/app.svelte';
+  import { followPointer } from '../lib/drag';
   import { t } from '../lib/i18n.svelte';
   import { terminals } from '../lib/terminals.svelte';
   import { clamp } from '../lib/workspace';
@@ -32,16 +33,12 @@
   }
 
   function resize(event: PointerEvent) {
-    const handle = event.currentTarget as HTMLElement;
-    handle.setPointerCapture(event.pointerId);
-    const start = { x: event.clientX, y: event.clientY, width: article.offsetWidth, height: content!.offsetHeight };
+    const start = { width: article.offsetWidth, height: content!.offsetHeight };
     const column = (start.width - (card.span - 1) * 12) / Math.min(card.span, columns);
-    const move = (e: PointerEvent) => {
-      if (Math.abs(e.clientY - start.y) > 4) card.height = Math.max(120, Math.round(start.height + e.clientY - start.y));
-      card.span = clamp(Math.round((start.width + e.clientX - start.x) / column), 1, columns);
-    };
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', move), { once: true });
+    followPointer(event, (dx, dy) => {
+      if (Math.abs(dy) > 4) card.height = Math.max(120, Math.round(start.height + dy));
+      card.span = clamp(Math.round((start.width + dx) / column), 1, columns);
+    });
   }
 </script>
 

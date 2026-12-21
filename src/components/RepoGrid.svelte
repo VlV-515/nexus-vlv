@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowDownUp, Layers, RefreshCw } from '@lucide/svelte';
+  import { ArrowDownUp, Layers, RefreshCw, SquareTerminal } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import { SORTS, type Sort } from '../lib/types';
@@ -47,6 +47,7 @@
       </select>
     </label>
     <span class="grow"></span>
+    <button class={['row', 'muted', { on: app.dock }]} aria-pressed={app.dock} title="{t('globalNote')} (⌘J)" onclick={() => app.toggleDock()}><SquareTerminal size={14} />{t('terminal')}</button>
     <button class="row muted" onclick={refresh} title="⌘R"><RefreshCw size={14} class={refreshing ? 'spin' : ''} />{t('refreshAll')}</button>
   </div>
   <div class="scroll">
@@ -85,6 +86,7 @@
 <style>
   .area { display: grid; grid-template-rows: auto minmax(0, 1fr); }
   .bar { padding: 8px 12px; }
+  .on { background: var(--raised); color: var(--ink); }
   select { width: auto; color: var(--ink); }
   .scroll { overflow: auto; padding: 2px 12px 0; }
   .grid { display: grid; }

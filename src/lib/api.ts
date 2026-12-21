@@ -26,7 +26,8 @@ export interface Api {
   reveal(repo: string): Promise<void>;
   openUrl(url: string): Promise<void>;
   setMenuLanguage(spanish: boolean): Promise<void>;
-  openTerminal(id: string, repo: string, cols: number, rows: number, output: (bytes: Uint8Array) => void): Promise<void>;
+  /** Without a repository, it opens in the user's folder. */
+  openTerminal(id: string, repo: string | null, cols: number, rows: number, output: (bytes: Uint8Array) => void): Promise<void>;
   writeTerminal(id: string, data: string): Promise<void>;
   resizeTerminal(id: string, cols: number, rows: number): Promise<void>;
   drawnTerminal(id: string, bytes: number): Promise<void>;

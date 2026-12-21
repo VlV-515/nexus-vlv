@@ -97,9 +97,10 @@ const move = (from: FileChange[], to: FileChange[], paths: string[]) => {
 };
 const wait = (ms = 60) => new Promise<void>((done) => setTimeout(done, ms));
 const never = async () => () => {};
-const terminals = new Map<string, { repo: DemoRepo; output: (b: Uint8Array) => void; busy: boolean }>();
+const terminals = new Map<string, { repo: Pick<DemoRepo, 'name' | 'branch' | 'run'>; output: (b: Uint8Array) => void; busy: boolean }>();
+const HOME = { name: '~', branch: '', run: 'top' };
 const encode = (s: string) => new TextEncoder().encode(s);
-const prompt = (r: DemoRepo) => `\x1b[32m${r.name}\x1b[0m \x1b[33m[${r.branch}]\x1b[0m `;
+const prompt = (r: typeof HOME) => `\x1b[32m${r.name}\x1b[0m ${r.branch ? `\x1b[33m[${r.branch}]\x1b[0m ` : ''}`;
 
 const params = new URLSearchParams(location.search);
 const start = {
@@ -142,7 +143,7 @@ export const demo: Api = {
   },
   commitDetail: async (repo, id) => {
     const c = [...of(repo).unpushed, ...of(repo).pushed].find((c) => c.id === id)!;
-    return { message: c.subject, parent: c.parents[0], files: [file('internal/customer/service.go', 'modified'), file('internal/customer/price_list.go', 'added')] };
+    return { message: c.subject, parent: c.parents[0], files: [{ ...file('internal/customer/price_list.go', 'added'), added: 17, removed: 0 }, { ...file('internal/customer/service.go', 'modified'), added: 5, removed: 1 }] };
   },
   async diff(_repo, _source, path): Promise<FileDiff> {
     const side = (text: string, exists = true) => ({ exists, binary: false, large: false, text });
@@ -183,7 +184,7 @@ export const demo: Api = {
   openUrl: async () => {},
   setMenuLanguage: async () => {},
   async openTerminal(id, repo, _cols, _rows, output) {
-    const session = { repo: of(repo), output, busy: false };
+    const session = { repo: repo === null ? HOME : of(repo), output, busy: false };
     terminals.set(id, session);
     output(encode(prompt(session.repo)));
   },

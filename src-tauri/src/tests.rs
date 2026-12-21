@@ -170,9 +170,32 @@ fn rename_and_diff_sources() {
 
     // The first commit has no parent.
     let detail = log::detail(&s.repo, &first).unwrap();
-    assert_eq!((detail.parent, detail.files[0].kind), (None, Kind::Added));
+    assert_eq!((detail.parent, detail.files[0].change.kind), (None, Kind::Added));
     let d = diff::load(&s.repo, &Source::Commit { id: first, parent: None }, "a.txt", None).unwrap();
     assert!(!d.old.exists && d.new.text == "one\n");
+}
+
+#[test]
+fn commit_files_count_their_lines() {
+    let s = Sandbox::with_remote();
+    s.commit("viejo año.txt", "línea uno\nlínea dos\nlínea tres\nlínea cuatro\nfin\n", "base");
+    fs::rename(s.repo.join("viejo año.txt"), s.repo.join("nuevo\taño.txt")).unwrap();
+    s.write("nuevo\taño.txt", "línea uno\nlínea dos\nlínea tres\nlínea cuatro\nseis\nsiete\n");
+    fs::write(s.repo.join("bin"), [1, 0, 2]).unwrap();
+    fs::remove_file(s.repo.join("a.txt")).unwrap();
+    actions::stage(&s.repo, &paths(&["viejo año.txt", "nuevo\taño.txt", "bin", "a.txt"])).unwrap();
+    actions::commit(&s.repo, "mix").unwrap();
+    let id = log::page(&s.repo, Scope::Unpushed, 0, 1).unwrap().commits.remove(0).id;
+    let files = log::detail(&s.repo, &id).unwrap().files;
+    let found: Vec<_> = files.iter().map(|f| (f.change.path.as_str(), f.change.kind, f.added, f.removed)).collect();
+    assert_eq!(
+        found,
+        [
+            ("a.txt", Kind::Deleted, Some(0), Some(1)),
+            ("bin", Kind::Added, None, None),
+            ("nuevo\taño.txt", Kind::Renamed, Some(2), Some(1)),
+        ]
+    );
 }
 
 #[test]

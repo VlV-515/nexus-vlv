@@ -9,6 +9,8 @@ up to five levels below, including repositories ignored by their parent. It skip
 The project menu (`…`) can scan the folder again, show linked worktrees, or
 remove the project from the list. Removing it never deletes files.
 
+Drag the right edge of the sidebar to resize it; double-click it to reset it.
+
 ## Tabs
 
 Each tab holds the repositories of one task. Double-click its name to rename it
@@ -48,6 +50,9 @@ push (`↑`).
 The three buttons fetch, pull and push. A branch that is not on the remote yet
 shows **Publish** instead of push. Pull uses your own Git configuration.
 
+Click a commit to unfold its files, with the lines added and removed in each one.
+Click a file to open its diff.
+
 If Git rejects something, the app shows Git's message as it is.
 
 ## Branches
@@ -58,8 +63,8 @@ changes would be overwritten, Git refuses and nothing is lost.
 
 ## Diffs
 
-Click a file to compare it, with the old version on the left. Click a commit to
-see its message and all its files. The arrows jump between changes and `Esc`
+Click a file to compare it, with the old version on the left. Files of a commit
+also show its message and the rest of its files. The arrows jump between changes and `Esc`
 closes the window. Binary files and files over 2 MB are not shown.
 
 ## Terminals
@@ -73,6 +78,10 @@ the repository folder.
 - Closing a tab or the app ends its terminals. If something is running, the app
   asks first.
 - Terminals do not survive closing the app.
+
+The **Terminal** button at the top right (`⌘J`) opens a panel with terminals that
+belong to no repository. They start in your home folder, are the same in every
+tab, and `+` adds more. Drag the top edge of the panel to resize it.
 
 ## Settings
 
@@ -88,6 +97,7 @@ repositories in the open tab).
 | Close tab | `⌘W` |
 | Next or previous tab | `⇧⌘]` / `⇧⌘[` |
 | Refresh | `⌘R` |
+| Terminals outside the repositories | `⌘J` |
 | Commit | `⌘Enter` in the message |
 | Settings | `⌘,` |
 

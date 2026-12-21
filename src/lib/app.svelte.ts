@@ -2,7 +2,7 @@
 import { api, asError } from './api';
 import { language, messages, t, type Key } from './i18n.svelte';
 import { terminals } from './terminals.svelte';
-import type { AppError, CardLayout, DiffSource, FileChange, FoundRepo, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
+import type { AppError, CardLayout, Commit, CommitDetail, DiffSource, FileChange, FoundRepo, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
 import { DEFAULT_SETTINGS, moveTo, newCard, newId, newTab, restore, sortRepos } from './workspace';
 
 const PAGE = 20;
@@ -56,6 +56,10 @@ class App {
   dialog = $state<'settings' | 'about' | null>(null);
   branchPicker = $state<string | null>(null);
   renaming = $state<string | null>(null);
+  /** Terminals without a repository, shared by every tab. */
+  globals = $state<string[]>([]);
+  activeGlobal = $state('');
+  dock = $state(false);
 
   tab = $derived(this.tabs.find((t) => t.id === this.activeTab) ?? this.tabs[0]);
   names = $derived(new Map(Object.values(this.found).flatMap((list) => (list ?? []).map((r) => [r.path, r.name] as const))));
@@ -401,13 +405,9 @@ class App {
     this.diff = { repo, title: '', source: { type }, files: $state.snapshot(files), index, message: '' };
   }
 
-  async openCommit(repo: string, id: string, title: string) {
-    try {
-      const detail = await api.commitDetail(repo, id);
-      this.diff = { repo, title, source: { type: 'commit', id, parent: detail.parent }, files: detail.files, index: 0, message: detail.message };
-    } catch (error) {
-      this.fail(error, repo);
-    }
+  openCommit(repo: string, commit: Commit, detail: CommitDetail, index: number) {
+    const { parent, files, message } = $state.snapshot(detail);
+    this.diff = { repo, title: `${commit.short} ${commit.subject}`, source: { type: 'commit', id: commit.id, parent }, files, index, message };
   }
 
   // ---- Terminals
@@ -418,7 +418,12 @@ class App {
     if (!open.length) return true;
     const busy = (await api.busyTerminals()).filter((id) => open.includes(id));
     if (busy.length) {
-      const names = busy.map((id) => this.name(terminals.repo(id))).join(', ');
+      const names = busy
+        .map((id) => {
+          const repo = terminals.repo(id);
+          return repo === null ? terminals.title(id) : this.name(repo);
+        })
+        .join(', ');
       if (!(await this.ask(t('runningTitle'), [t('runningBody', { names })], t('endAll')))) return false;
     }
     await terminals.close(open);
@@ -428,6 +433,27 @@ class App {
   async endTerminal(path: string) {
     const tab = this.tab;
     if (await this.#endTerminals([terminals.id(tab.id, path)])) tab.cards[path].terminal = false;
+  }
+
+  addGlobal() {
+    const id = terminals.globalId(1 + Math.max(0, ...this.globals.map((g) => Number(g.split('|')[1]))));
+    this.globals.push(id);
+    this.activeGlobal = id;
+    this.dock = true;
+  }
+
+  toggleDock() {
+    if (!this.dock && !this.globals.length) this.addGlobal();
+    else this.dock = !this.dock;
+  }
+
+  async endGlobal(id: string) {
+    if (!(await this.#endTerminals([id]))) return;
+    const index = this.globals.indexOf(id);
+    const rest = this.globals.filter((g) => g !== id);
+    if (!rest.length) this.dock = false;
+    else if (this.activeGlobal === id) this.activeGlobal = rest[Math.min(index, rest.length - 1)];
+    this.globals = rest;
   }
 }
 

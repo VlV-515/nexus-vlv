@@ -9,7 +9,7 @@ use crate::watcher::RepoWatcher;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Runs blocking work outside the interface thread.
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
@@ -119,11 +119,7 @@ pub async fn create_branch(repo: PathBuf, name: String, from: Option<String>) ->
 
 #[tauri::command]
 pub async fn watch(app: AppHandle, repos: Vec<PathBuf>) -> Result<()> {
-    blocking(move || {
-        use tauri::Manager;
-        app.state::<RepoWatcher>().set(&repos)
-    })
-    .await
+    blocking(move || app.state::<RepoWatcher>().set(&repos)).await
 }
 
 #[tauri::command]
@@ -140,16 +136,17 @@ pub async fn terminal_open(
     app: AppHandle,
     terminals: State<'_, Terminals>,
     id: String,
-    repo: PathBuf,
+    repo: Option<PathBuf>,
     cols: u16,
     rows: u16,
     output: Channel<InvokeResponseBody>,
 ) -> Result<()> {
     let (terminals, exit_id) = (terminals.inner().clone(), id.clone());
-    in_repo(repo, move |r| {
+    let home = app.path().home_dir();
+    let open = move |folder: &Path| {
         terminals.open(
             &id,
-            r,
+            folder,
             (cols, rows),
             move |bytes| {
                 let _ = output.send(InvokeResponseBody::Raw(bytes));
@@ -158,8 +155,12 @@ pub async fn terminal_open(
                 let _ = app.emit("terminal-exit", exit_id);
             },
         )
-    })
-    .await
+    };
+    match repo {
+        Some(repo) => in_repo(repo, open).await,
+        // Without a repository, it is a plain terminal in the user's folder.
+        None => blocking(move || open(&home.map_err(|e| AppError::new("terminal", e.to_string()))?)).await,
+    }
 }
 
 #[tauri::command]

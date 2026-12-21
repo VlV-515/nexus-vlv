@@ -42,7 +42,7 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 - **It finds everything.** Nested repositories are listed even when their parent ignores them.
 - **Git at a glance.** Staged files, changes, commits waiting to be pushed and commits already on the remote, for every repository side by side.
 - **Real diffs.** Side by side, with syntax colors, for a file or a whole commit.
-- **A terminal in each card.** Start the API, the database and the client in one place, and leave them running while you change tabs.
+- **A terminal in each card.** Start the API, the database and the client in one place, and leave them running while you change tabs. Need one outside any repository? Press `⌘J`.
 - **Small and private.** The app is about 7 MB. It uses the Git you already have, needs no account and sends no telemetry.
 
 ![Side-by-side diff of a Go file](docs/images/diff.png)
@@ -104,7 +104,7 @@ The interface reloads when you save, and the app restarts when you change Rust c
 1. Click **Add project** and choose a folder. Every Git repository inside it appears in the sidebar.
 2. Check the repositories your task needs.
 3. Double-click the tab to name it.
-4. Click a file or a commit to see its diff, or the branch to change it.
+4. Click a file to see its diff, a commit to unfold its files, or the branch to change it.
 
 The [usage guide](docs/usage.md) covers the rest, shortcuts included.
 
