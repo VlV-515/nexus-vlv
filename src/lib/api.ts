@@ -1,0 +1,92 @@
+/** Calls to the Rust side. In a plain browser (`npm run dev`) sample data answers instead. */
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import type { AppError, Branch, CommitDetail, DiffSource, FileDiff, FoundRepo, LogPage, LogScope, SavedState, Status } from './types';
+
+export interface Api {
+  loadState(): Promise<unknown>;
+  saveState(state: SavedState): Promise<void>;
+  pickFolder(title: string): Promise<string | null>;
+  discover(root: string, worktrees: boolean): Promise<FoundRepo[]>;
+  status(repo: string): Promise<Status>;
+  log(repo: string, scope: LogScope, skip: number, limit: number): Promise<LogPage>;
+  commitDetail(repo: string, id: string): Promise<CommitDetail>;
+  diff(repo: string, source: DiffSource, path: string, from: string | null): Promise<FileDiff>;
+  stage(repo: string, paths: string[]): Promise<void>;
+  unstage(repo: string, paths: string[]): Promise<void>;
+  discard(repo: string, paths: string[]): Promise<void>;
+  commit(repo: string, message: string): Promise<void>;
+  fetch(repo: string): Promise<void>;
+  pull(repo: string): Promise<void>;
+  push(repo: string): Promise<void>;
+  branches(repo: string): Promise<Branch[]>;
+  switchBranch(repo: string, name: string, remote: boolean): Promise<void>;
+  createBranch(repo: string, name: string, from: string | null): Promise<void>;
+  watch(repos: string[]): Promise<void>;
+  reveal(repo: string): Promise<void>;
+  openUrl(url: string): Promise<void>;
+  setMenuLanguage(spanish: boolean): Promise<void>;
+  openTerminal(id: string, repo: string, cols: number, rows: number, output: (bytes: Uint8Array) => void): Promise<void>;
+  writeTerminal(id: string, data: string): Promise<void>;
+  resizeTerminal(id: string, cols: number, rows: number): Promise<void>;
+  drawnTerminal(id: string, bytes: number): Promise<void>;
+  busyTerminals(): Promise<string[]>;
+  closeTerminals(ids: string[]): Promise<void>;
+  onReposChanged(run: (repos: string[]) => void): Promise<UnlistenFn>;
+  onMenu(run: (id: string) => void): Promise<UnlistenFn>;
+  onTerminalExit(run: (id: string) => void): Promise<UnlistenFn>;
+  /** `run` decides whether the window may close. */
+  onClose(run: () => Promise<boolean>): Promise<UnlistenFn>;
+  quit(): Promise<void>;
+}
+
+const native: Api = {
+  loadState: () => invoke('load_state'),
+  saveState: (state) => invoke('save_state', { state }),
+  pickFolder: async (title) => (await import('@tauri-apps/plugin-dialog')).open({ directory: true, title }),
+  discover: (root, worktrees) => invoke('discover', { root, worktrees }),
+  status: (repo) => invoke('repo_status', { repo }),
+  log: (repo, scope, skip, limit) => invoke('repo_log', { repo, scope, skip, limit }),
+  commitDetail: (repo, id) => invoke('commit_detail', { repo, id }),
+  diff: (repo, source, path, from) => invoke('file_diff', { repo, source, path, from }),
+  stage: (repo, paths) => invoke('stage', { repo, paths }),
+  unstage: (repo, paths) => invoke('unstage', { repo, paths }),
+  discard: (repo, paths) => invoke('discard', { repo, paths }),
+  commit: (repo, message) => invoke('commit', { repo, message }),
+  fetch: (repo) => invoke('fetch', { repo }),
+  pull: (repo) => invoke('pull', { repo }),
+  push: (repo) => invoke('push', { repo }),
+  branches: (repo) => invoke('branches', { repo }),
+  switchBranch: (repo, name, remote) => invoke('switch_branch', { repo, name, remote }),
+  createBranch: (repo, name, from) => invoke('create_branch', { repo, name, from }),
+  watch: (repos) => invoke('watch', { repos }),
+  reveal: (repo) => invoke('reveal', { repo }),
+  openUrl: async (url) => (await import('@tauri-apps/plugin-opener')).openUrl(url),
+  setMenuLanguage: (spanish) => invoke('set_menu_language', { spanish }),
+  openTerminal: (id, repo, cols, rows, onOutput) => {
+    const output = new Channel<ArrayBuffer | number[]>((data) => onOutput(new Uint8Array(data)));
+    return invoke('terminal_open', { id, repo, cols, rows, output });
+  },
+  writeTerminal: (id, data) => invoke('terminal_write', { id, data }),
+  resizeTerminal: (id, cols, rows) => invoke('terminal_resize', { id, cols, rows }),
+  drawnTerminal: (id, bytes) => invoke('terminal_drawn', { id, bytes }),
+  busyTerminals: () => invoke('terminals_busy'),
+  closeTerminals: (ids) => invoke('terminals_close', { ids }),
+  onReposChanged: (run) => listen<string[]>('repos-changed', (e) => run(e.payload)),
+  onMenu: (run) => listen<string>('menu', (e) => run(e.payload)),
+  onTerminalExit: (run) => listen<string>('terminal-exit', (e) => run(e.payload)),
+  onClose: async (run) => {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    return getCurrentWindow().onCloseRequested(async (event) => {
+      if (!(await run())) event.preventDefault();
+    });
+  },
+  quit: async () => (await import('@tauri-apps/api/window')).getCurrentWindow().destroy(),
+};
+
+export const api: Api = !isTauri() && import.meta.env.DEV ? (await import('./demo')).demo : native;
+
+export function asError(error: unknown): AppError {
+  if (error && typeof error === 'object' && 'code' in error && 'detail' in error) return error as AppError;
+  return { code: 'other', detail: error instanceof Error ? error.message : String(error) };
+}

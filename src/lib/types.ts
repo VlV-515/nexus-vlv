@@ -1,0 +1,128 @@
+export type FileKind = 'modified' | 'added' | 'deleted' | 'renamed' | 'copied' | 'type' | 'untracked' | 'conflict';
+
+export interface FileChange {
+  path: string;
+  from: string | null;
+  kind: FileKind;
+}
+
+export interface Status {
+  branch: string | null;
+  head: string | null;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  hasRemote: boolean;
+  operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | null;
+  lastCommit: number;
+  staged: FileChange[];
+  changes: FileChange[];
+  conflicts: FileChange[];
+}
+
+export interface FoundRepo {
+  path: string;
+  name: string;
+  kind: 'repo' | 'worktree' | 'submodule';
+}
+
+export interface Commit {
+  id: string;
+  short: string;
+  author: string;
+  time: number;
+  parents: string[];
+  refs: string;
+  subject: string;
+}
+
+export interface LogPage {
+  commits: Commit[];
+  hasMore: boolean;
+}
+
+export interface CommitDetail {
+  message: string;
+  parent: string | null;
+  files: FileChange[];
+}
+
+export type DiffSource =
+  | { type: 'staged' }
+  | { type: 'worktree' }
+  | { type: 'conflict' }
+  | { type: 'commit'; id: string; parent: string | null };
+
+export interface DiffSide {
+  exists: boolean;
+  binary: boolean;
+  large: boolean;
+  text: string;
+}
+
+export interface FileDiff {
+  old: DiffSide;
+  new: DiffSide;
+}
+
+export interface Branch {
+  name: string;
+  remote: boolean;
+  current: boolean;
+  busy: boolean;
+  time: number;
+  author: string;
+  subject: string;
+}
+
+export interface AppError {
+  code: string;
+  detail: string;
+}
+
+export type LogScope = 'unpushed' | 'pushed';
+
+export interface Project {
+  id: string;
+  path: string;
+  name: string;
+  worktrees: boolean;
+  collapsed: boolean;
+}
+
+export const SORTS = ['custom', 'name', 'name-desc', 'project', 'branch', 'changes', 'recent'] as const;
+export type Sort = (typeof SORTS)[number];
+
+export interface CardLayout {
+  /** Columns the card takes. */
+  span: number;
+  /** Height of the card body in pixels, or `null` to fit its content. */
+  height: number | null;
+  collapsed: boolean;
+  terminal: boolean;
+}
+
+export interface Tab {
+  id: string;
+  name: string;
+  /** Repository paths in their custom order. */
+  repos: string[];
+  sort: Sort;
+  cards: Record<string, CardLayout>;
+}
+
+export interface Settings {
+  theme: 'dark' | 'light' | 'system';
+  language: 'en' | 'es';
+  fontSize: number;
+  /** Minutes between automatic fetches; 0 turns it off. */
+  autoFetch: number;
+}
+
+export interface SavedState {
+  version: 1;
+  projects: Project[];
+  tabs: Tab[];
+  activeTab: string;
+  settings: Settings;
+}
