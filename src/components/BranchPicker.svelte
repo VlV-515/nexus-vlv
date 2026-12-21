@@ -1,12 +1,15 @@
 <script lang="ts">
   import { Cloud, GitBranch, Plus } from '@lucide/svelte';
+  import { untrack } from 'svelte';
   import { api, asError } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import { ago, t } from '../lib/i18n.svelte';
   import type { Branch } from '../lib/types';
   import Modal from './Modal.svelte';
 
-  let { repo }: { repo: string } = $props();
+  const props: { repo: string } = $props();
+  // The prop turns null as soon as the picker closes, before the action runs.
+  const repo = untrack(() => props.repo);
   let mode = $state<'switch' | 'from' | 'name'>('switch');
   let from = $state<string | null>(null);
   let text = $state('');

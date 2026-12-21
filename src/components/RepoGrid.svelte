@@ -19,9 +19,17 @@
 
   function measure(path: string) {
     return (node: HTMLElement) => {
-      const observer = new ResizeObserver(() => (heights[path] = node.offsetHeight));
+      let frame = 0;
+      // Placing the card in the same pass that measured it would restart the observer.
+      const observer = new ResizeObserver(() => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => (heights[path] = node.offsetHeight));
+      });
       observer.observe(node);
-      return () => observer.disconnect();
+      return () => {
+        cancelAnimationFrame(frame);
+        observer.disconnect();
+      };
     };
   }
   async function refresh() {
