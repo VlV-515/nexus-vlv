@@ -9,6 +9,11 @@
   const q = $derived(query.trim().toLowerCase());
   const list = (p: Project) =>
     (app.found[p.id] ?? []).filter((r) => !q || r.name.toLowerCase().includes(q) || (app.repos[r.path]?.status?.branch ?? '').toLowerCase().includes(q));
+  async function toggle(box: HTMLInputElement, path: string) {
+    await app.toggleRepo(path);
+    // Unchecking can be cancelled when a terminal is running.
+    box.checked = app.tab.repos.includes(path);
+  }
   const nothing = $derived(!!q && app.projects.every((p) => !list(p).length));
 </script>
 
@@ -45,7 +50,7 @@
             {const state = $derived(app.repos[repo.path])}
             {const changes = $derived(app.changes(repo.path))}
             <label class="repo" title={repo.path}>
-              <input type="checkbox" checked={app.tab.repos.includes(repo.path)} onclick={(e) => { e.preventDefault(); void app.toggleRepo(repo.path); }} />
+              <input type="checkbox" checked={app.tab.repos.includes(repo.path)} onchange={(e) => toggle(e.currentTarget, repo.path)} />
               <span class="grow">
                 <span class="cut line">{repo.name}{#if repo.kind !== 'repo'}<small>{repo.kind}</small>{/if}</span>
                 <span class="cut line muted branch">{state?.error ? app.errorText(state.error, repo.path) : (state?.status?.branch ?? (state?.status?.head ? t('detached', { id: state.status.head.slice(0, 7) }) : ' '))}</span>
