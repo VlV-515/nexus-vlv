@@ -391,6 +391,38 @@ class App {
     }
   }
 
+  /** Undoes the last commit and gives its message back to edit it. */
+  async undoCommit(path: string, commit: Commit, pushed: boolean) {
+    const warnings = [pushed ? t('undoPushed') : '', commit.parents.length > 1 ? t('undoMerge') : ''].filter(Boolean);
+    if (warnings.length && !(await this.ask(t('undoTitle', { name: commit.subject }), [...warnings, t('undoKeeps')], t('undoCommit')))) return;
+    let message = commit.subject;
+    const done = await this.run(path, 'undo', async () => {
+      message = (await api.commitDetail(path, commit.id)).message;
+      await api.undoCommit(path, commit.id);
+    });
+    if (!done) return;
+    const repo = this.repos[path];
+    if (!repo.message.trim()) repo.message = message;
+    this.notify(t('undoDone', { name: this.name(path) }));
+  }
+
+  async copy(text: string, done: string) {
+    try {
+      await api.copyText(text);
+      this.notify(done);
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  async copyMessage(path: string, id: string) {
+    try {
+      await this.copy((await api.commitDetail(path, id)).message, t('messageCopied'));
+    } catch (error) {
+      this.fail(error, path);
+    }
+  }
+
   async discard(path: string, files: FileChange[]) {
     const fresh = files.filter((f) => f.kind === 'untracked').length;
     const tracked = files.length - fresh;

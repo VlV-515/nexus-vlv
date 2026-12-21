@@ -51,6 +51,8 @@ pub fn run() {
             commands::unstage,
             commands::discard,
             commands::commit,
+            commands::undo_commit,
+            commands::copy_text,
             commands::fetch,
             commands::pull,
             commands::push,

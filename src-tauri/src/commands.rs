@@ -88,6 +88,26 @@ pub async fn commit(repo: PathBuf, message: String) -> Result<()> {
 }
 
 #[tauri::command]
+pub async fn undo_commit(repo: PathBuf, id: String) -> Result<()> {
+    in_repo(repo, move |r| actions::undo_commit(r, &id)).await
+}
+
+/// The WebView only allows copying right after a click, not once data has loaded.
+#[tauri::command]
+pub async fn copy_text(text: String) -> Result<()> {
+    blocking(move || {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+        let mut copy = Command::new("/usr/bin/pbcopy").env("LC_CTYPE", "UTF-8").stdin(Stdio::piped()).spawn()?;
+        // Dropping the pipe tells pbcopy that the text is complete.
+        copy.stdin.take().unwrap().write_all(text.as_bytes())?;
+        copy.wait()?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn fetch(repo: PathBuf) -> Result<()> {
     in_repo(repo, actions::fetch).await
 }

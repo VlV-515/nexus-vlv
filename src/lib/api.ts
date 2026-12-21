@@ -16,6 +16,9 @@ export interface Api {
   unstage(repo: string, paths: string[]): Promise<void>;
   discard(repo: string, paths: string[]): Promise<void>;
   commit(repo: string, message: string): Promise<void>;
+  /** Only the last commit. Its changes become staged. */
+  undoCommit(repo: string, id: string): Promise<void>;
+  copyText(text: string): Promise<void>;
   fetch(repo: string): Promise<void>;
   pull(repo: string): Promise<void>;
   push(repo: string): Promise<void>;
@@ -54,6 +57,8 @@ const native: Api = {
   unstage: (repo, paths) => invoke('unstage', { repo, paths }),
   discard: (repo, paths) => invoke('discard', { repo, paths }),
   commit: (repo, message) => invoke('commit', { repo, message }),
+  undoCommit: (repo, id) => invoke('undo_commit', { repo, id }),
+  copyText: (text) => invoke('copy_text', { text }),
   fetch: (repo) => invoke('fetch', { repo }),
   pull: (repo) => invoke('pull', { repo }),
   push: (repo) => invoke('push', { repo }),

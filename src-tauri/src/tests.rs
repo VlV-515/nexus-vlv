@@ -176,6 +176,45 @@ fn rename_and_diff_sources() {
 }
 
 #[test]
+fn undo_commit_keeps_the_work_staged() {
+    let s = Sandbox::with_remote();
+    let first = status(&s.repo).unwrap().head.unwrap();
+    s.commit("b.txt", "b", "second");
+    s.write("a.txt", "still editing\n");
+    let second = status(&s.repo).unwrap().head.unwrap();
+    // Only the last commit, and only the one the user saw.
+    assert_eq!(actions::undo_commit(&s.repo, &first).unwrap_err().code, "head_moved");
+    actions::undo_commit(&s.repo, &second).unwrap();
+    let st = status(&s.repo).unwrap();
+    assert_eq!((st.head.as_deref(), st.branch.as_deref()), (Some(first.as_str()), Some("main")));
+    assert_eq!((st.staged[0].path.as_str(), st.changes[0].path.as_str()), ("b.txt", "a.txt"));
+    assert_eq!(s.read("a.txt"), "still editing\n");
+    // The first commit leaves the branch without history, not without files.
+    actions::undo_commit(&s.repo, &first).unwrap();
+    let st = status(&s.repo).unwrap();
+    assert_eq!((st.head, st.branch.as_deref(), st.staged.len()), (None, Some("main"), 2));
+}
+
+#[test]
+fn undo_commit_refuses_when_it_could_lose_history() {
+    let s = Sandbox::with_remote();
+    s.commit("a.txt", "two\n", "second");
+    git(&s.repo, &["push", "-q"]);
+    let url = format!("file://{}", s.root.join("remote.git").display());
+    git(&s.root, &["clone", "-q", "--depth", "1", &url, "shallow"]);
+    let shallow = s.root.join("shallow");
+    let head = status(&shallow).unwrap().head.unwrap();
+    assert_eq!(actions::undo_commit(&shallow, &head).unwrap_err().code, "git");
+    assert_eq!(status(&shallow).unwrap().head, Some(head));
+
+    branch::create(&s.repo, "side", Some("HEAD~1")).unwrap();
+    s.commit("a.txt", "three\n", "side");
+    let head = status(&s.repo).unwrap().head.unwrap();
+    std::process::Command::new("git").args(["merge", "-q", "main"]).current_dir(&s.repo).output().unwrap();
+    assert_eq!(actions::undo_commit(&s.repo, &head).unwrap_err().code, "in_progress");
+}
+
+#[test]
 fn commit_files_count_their_lines() {
     let s = Sandbox::with_remote();
     s.commit("viejo año.txt", "línea uno\nlínea dos\nlínea tres\nlínea cuatro\nfin\n", "base");

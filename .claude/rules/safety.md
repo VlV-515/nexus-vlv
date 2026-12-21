@@ -4,6 +4,7 @@ The app works on real code. Losing it is the worst bug it can have.
 
 - Discarding always asks first, says how many files and whether it can be undone.
   New files go to the Trash; they are never deleted.
+- Undoing a commit only moves the branch: files and index stay as they are.
 - Never add `--force`, `reset --hard`, `clean` or `checkout -f`.
 - Run Git only through `git/runner.rs`: arguments as a list, paths after `--`,
   never shell text. Reads keep `GIT_OPTIONAL_LOCKS=0`.

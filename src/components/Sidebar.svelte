@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown, ChevronRight, FolderGit2, FolderPlus, Info, Search, Settings } from '@lucide/svelte';
+  import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, FolderGit2, FolderPlus, Info, Pencil, Search, Settings } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import type { Project } from '../lib/types';
@@ -58,7 +58,13 @@
                 <span class="cut line">{repo.name}{#if repo.kind !== 'repo'}<small>{repo.kind}</small>{/if}</span>
                 <span class="cut line muted branch">{state?.error ? app.errorText(state.error, repo.path) : (state?.status?.branch ?? (state?.status?.head ? t('detached', { id: state.status.head.slice(0, 7) }) : ' '))}</span>
               </span>
-              {#if changes}<b title={t('changes')}>{changes}</b>{/if}
+              {#if state?.status && !state.error}
+                <span class="marks">
+                  {#if state.status.behind}<span class="behind" title={t('toPull', { n: state.status.behind })}><ArrowDown size={12} />{state.status.behind}</span>{/if}
+                  {#if state.status.ahead}<span class="ahead" title={t('toPush', { n: state.status.ahead })}><ArrowUp size={12} />{state.status.ahead}</span>{/if}
+                  {#if changes}<span class="dirty" title={t('pendingChanges', { n: changes })}><Pencil size={11} />{changes}</span>{/if}
+                </span>
+              {/if}
             </label>
           {/each}
         {/if}
@@ -92,7 +98,10 @@
   .line { display: block; line-height: 1.4; }
   .branch { font-size: 0.92em; }
   small { margin-left: 6px; color: var(--muted); font-size: 0.85em; }
-  b { color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+  .marks { display: flex; flex: none; gap: 7px; font-size: 0.92em; font-variant-numeric: tabular-nums; }
+  .marks > span { display: flex; align-items: center; gap: 1px; }
+  .marks .dirty { gap: 3px; }
+  .behind { color: var(--modified); } .ahead { color: var(--added); } .dirty { color: var(--accent-ink); }
   .note { padding: 4px 14px; color: var(--muted); }
   .blank { display: grid; justify-items: center; gap: 10px; padding: 40px 26px; text-align: center; color: var(--muted); }
   footer { padding: 7px 8px; border-top: 1px solid var(--line); color: var(--muted); }

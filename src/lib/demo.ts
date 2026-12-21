@@ -156,6 +156,12 @@ export const demo: Api = {
     of(repo).unpushed.unshift(commit(message.split('\n')[0], 0));
     of(repo).staged = [];
   },
+  async undoCommit(repo, id) {
+    const r = of(repo);
+    for (const list of [r.unpushed, r.pushed]) if (list[0]?.id === id) list.shift();
+    r.staged.push(file('internal/customer/price_list.go', 'added'));
+  },
+  copyText: (text) => navigator.clipboard.writeText(text),
   fetch: () => wait(500),
   async pull(repo) {
     await wait(500);

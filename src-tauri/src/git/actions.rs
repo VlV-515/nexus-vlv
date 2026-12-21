@@ -1,5 +1,5 @@
 use super::status::{self, Kind};
-use super::{diff, runner};
+use super::{diff, log, runner};
 use crate::error::{AppError, Result};
 use objc2_foundation::{NSFileManager, NSString, NSURL};
 use std::collections::HashSet;
@@ -61,6 +61,31 @@ pub fn commit(repo: &Path, message: &str) -> Result<()> {
         return Err(AppError::new("empty_message", ""));
     }
     runner::write(repo, &["commit", "--quiet", "-F", "-"], Some(message.as_bytes())).map(drop)
+}
+
+/// Takes the branch back to the parent of its last commit. The files stay as they
+/// are and what the commit had becomes staged.
+///
+/// `id` is the commit on screen: if the branch moved since then, nothing happens.
+pub fn undo_commit(repo: &Path, id: &str) -> Result<()> {
+    log::valid_id(id)?;
+    let status = status::status(repo)?;
+    if let Some(operation) = status.operation {
+        return Err(AppError::new("in_progress", operation));
+    }
+    if status.head.as_deref() != Some(id) {
+        return Err(AppError::new("head_moved", ""));
+    }
+    // Read from the commit itself: in a shallow clone the history hides the
+    // parent, and the commit would look like the first one.
+    let raw = runner::read_ok(repo, &["cat-file", "commit", id])?.text();
+    let parent = raw.lines().take_while(|l| !l.is_empty()).find_map(|l| l.strip_prefix("parent "));
+    // Git moves the branch only if it still points to `id`.
+    let args = match parent {
+        Some(parent) => vec!["update-ref", "-m", "undo commit", "HEAD", parent, id],
+        None => vec!["update-ref", "-m", "undo commit", "-d", "HEAD", id],
+    };
+    runner::write(repo, &args, None).map(drop)
 }
 
 pub fn fetch(repo: &Path) -> Result<()> {

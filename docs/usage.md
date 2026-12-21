@@ -11,6 +11,10 @@ remove the project from the list. Removing it never deletes files.
 
 Drag the right edge of the sidebar to resize it; double-click it to reset it.
 
+Next to each repository, `↓` counts commits to pull, `↑` commits to push and the
+pencil files with changes. Git only knows about new commits on the remote after a
+fetch.
+
 ## Tabs
 
 Each tab holds the repositories of one task. Double-click its name to rename it
@@ -52,6 +56,14 @@ shows **Publish** instead of push. Pull uses your own Git configuration.
 
 Click a commit to unfold its files, with the lines added and removed in each one.
 Click a file to open its diff.
+
+Point at a commit to see its buttons:
+
+- **Undo commit**, only in the last one. The branch goes back one commit, its
+  changes become staged and its message returns to the box. Your files do not
+  change. If the commit is already on the remote, or is a merge, the app asks
+  first.
+- **Copy SHA** and **Copy message**.
 
 If Git rejects something, the app shows Git's message as it is.
 

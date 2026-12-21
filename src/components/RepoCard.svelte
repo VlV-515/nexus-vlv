@@ -23,15 +23,6 @@
   let article: HTMLElement;
   let content = $state<HTMLElement>();
 
-  async function copyPath() {
-    try {
-      await navigator.clipboard.writeText(path);
-      app.notify(t('copied'));
-    } catch (error) {
-      app.fail(error);
-    }
-  }
-
   function resize(event: PointerEvent) {
     const start = { width: article.offsetWidth, height: content!.offsetHeight };
     const column = (start.width - (card.span - 1) * 12) / Math.min(card.span, columns);
@@ -65,7 +56,7 @@
         { label: t('refresh'), run: () => app.refresh(path) },
         { label: t('discardAll'), run: () => app.discard(path, status!.changes), disabled: !status?.changes.length, danger: true },
         { label: t('reveal'), run: () => api.reveal(path).catch((e) => app.fail(e, path)), divider: true },
-        { label: t('copyPath'), run: copyPath },
+        { label: t('copyPath'), run: () => app.copy(path, t('copied')) },
         { label: t('moveEarlier'), run: () => app.stepCard(path, -1), disabled: index === 0, divider: true },
         { label: t('moveLater'), run: () => app.stepCard(path, 1), disabled: index === app.order.length - 1 },
         { label: t('wider'), run: () => card.span++, disabled: card.span >= columns },
