@@ -135,8 +135,9 @@
   .error { color: var(--danger); overflow-wrap: anywhere; }
   .list { border-top: 1px solid var(--line); padding: 6px; max-height: 52vh; overflow: auto; }
   .list button { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; padding: 5px 9px; }
-  .list button:hover:not(:disabled) { background: none; }
-  .list button[aria-selected='true'] { background: var(--raised); }
+  /* The pointer moves the selection, so only the selected row is highlighted. */
+  .list button:hover { background: none; }
+  .list button[aria-selected='true']:not(:disabled) { background: color-mix(in srgb, var(--accent) 20%, transparent); }
   .list :global(svg) { color: var(--muted); }
   .label { flex: 0 0 auto; max-width: 65%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cut { font-size: 0.92em; }
