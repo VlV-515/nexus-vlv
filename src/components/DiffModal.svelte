@@ -115,7 +115,7 @@
   const step = (to: 'next' | 'previous') => editor?.goToDiff(to);
 </script>
 
-<Modal label={file?.path ?? diff.title} width="min(1500px, 95vw)" height="90vh" onclose={close}>
+<Modal label={file?.path ?? diff.title} width="min(1500px, 95vw)" height="90vh" quiet onclose={close}>
   <div class="layout">
     <header class="row">
       <FileCode size={16} />
@@ -167,6 +167,8 @@
   .sides { display: grid; grid-template-columns: 1fr 1fr; padding: 4px 14px; border-bottom: 1px solid var(--line); }
   .editor { position: relative; }
   .host { position: absolute; inset: 0; }
+  /* The viewport marker is a gray slab when everything fits; the scrollbar already shows the position. */
+  .host :global(.diffViewport) { background: transparent !important; }
   .hidden { visibility: hidden; }
   .note { position: absolute; inset: 0; display: grid; place-content: center; padding: 20px; text-align: center; color: var(--muted); pointer-events: none; }
 </style>

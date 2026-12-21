@@ -7,7 +7,7 @@
   const close = () => (app.dialog = null);
 </script>
 
-<Modal label={t('settings')} width="520px" onclose={close}>
+<Modal quiet label={t('settings')} width="520px" onclose={close}>
   <header class="row"><h2 class="grow">{t('settings')}</h2><button class="icon" aria-label={t('close')} onclick={close}><X size={17} /></button></header>
   <div class="form">
     <label for="language">{t('language')}</label>

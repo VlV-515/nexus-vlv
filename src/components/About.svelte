@@ -17,7 +17,7 @@
   const close = () => (app.dialog = null);
 </script>
 
-<Modal label={t('about')} width="480px" onclose={close}>
+<Modal quiet label={t('about')} width="480px" onclose={close}>
   <button class="icon close" aria-label={t('close')} onclick={close}><X size={17} /></button>
   <div class="content">
     <img src={logo} alt="" width="112" height="112" />
