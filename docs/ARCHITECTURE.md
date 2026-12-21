@@ -58,8 +58,8 @@ gets focus.
 **The login shell's environment.** An app opened from Finder does not get the
 user's `PATH`. Without it, hooks and tools such as `nvm` would fail.
 
-**Terminals belong to a tab and a repository**, or to neither: those open in the
-home folder and live in the bottom panel. Output waits when the interface
+**Terminals belong to a tab and a repository**, or to no tab: those live in the
+bottom panel and open in the home folder or in a repository. Output waits when the interface
 falls behind, so a noisy command cannot fill the memory. Closing a terminal ends
 its whole process group.
 

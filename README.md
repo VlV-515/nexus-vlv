@@ -29,7 +29,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8A2BE2" alt="MIT License"></a>
 </p>
 
-![Nexus vlv with three repositories of one task, two of them with a running terminal](docs/images/workspace.png)
+![Nexus vlv with three repositories of one task, one of them with a running terminal](docs/images/workspace.png)
 
 One feature rarely lives in one repository. The login service, the Docker stack and the web client each have their own branch, their own changes and their own terminal. Editors show every repository in the workspace at once, and cannot mix two workspaces.
 

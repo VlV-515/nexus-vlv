@@ -15,6 +15,10 @@ Next to each repository, `↓` counts commits to pull, `↑` commits to push and
 pencil files with changes. Git only knows about new commits on the remote after a
 fetch.
 
+Right-click a repository to act on it without opening its card: switch branch,
+fetch, pull, push, open a terminal there, refresh, discard, show it in Finder,
+copy its path, or add it to the tab.
+
 ## Tabs
 
 Each tab holds the repositories of one task. Double-click its name to rename it
@@ -28,7 +32,16 @@ its changes are the same in all of them.
 
 - **Move:** drag the dotted handle, or use **Move earlier** and **Move later** in
   the card menu. Moving a card switches the order to Custom.
-- **Resize:** drag the lower right corner, or use **Wider** and **Narrower**.
+- **Layout:** the icons at the top choose how cards use the window. Each tab
+  remembers its own.
+  - **Mosaic** picks the columns from the number of cards: four make a 2 by 2
+    grid, nine a 3 by 3 one.
+  - **One**, **two** or **three columns**, or fewer if they do not fit.
+  - **Free** lets you resize each card: drag the lower right corner, or use
+    **Wider** and **Narrower**.
+
+  All but Free fill the window and widen the last row to leave no hole. When cards
+  would be too low to be useful, the grid scrolls.
 - **Sort:** custom, name, project, branch, most changes or most recent commit.
   Each tab remembers its own.
 
@@ -36,7 +49,8 @@ its changes are the same in all of them.
 
 - `+` stages a file and `−` unstages it. The buttons in the section title act on
   every file.
-- Write the message and press `⌘Enter` to commit what is staged.
+- Write the message at the top of the card and press `⌘Enter` to commit what is
+  staged.
 - The curved arrow discards changes, always after asking:
   - A tracked file goes back to its staged or last committed version. **This
     cannot be undone.**
@@ -92,8 +106,8 @@ the repository folder.
 - Terminals do not survive closing the app.
 
 The **Terminal** button at the top right (`⌘J`) opens a panel with terminals that
-belong to no repository. They start in your home folder, are the same in every
-tab, and `+` adds more. Drag the top edge of the panel to resize it.
+belong to no card and are the same in every tab. `+` adds one in your home folder;
+**Open a terminal here**, in the sidebar, adds one in that repository. Drag the top edge of the panel to resize it.
 
 ## Settings
 
@@ -109,7 +123,7 @@ repositories in the open tab).
 | Close tab | `⌘W` |
 | Next or previous tab | `⇧⌘]` / `⇧⌘[` |
 | Refresh | `⌘R` |
-| Terminals outside the repositories | `⌘J` |
+| Shared terminals | `⌘J` |
 | Commit | `⌘Enter` in the message |
 | Settings | `⌘,` |
 
