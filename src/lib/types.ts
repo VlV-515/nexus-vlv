@@ -99,6 +99,11 @@ export interface Project {
 export const SORTS = ['custom', 'name', 'name-desc', 'project', 'branch', 'changes', 'recent'] as const;
 export type Sort = (typeof SORTS)[number];
 
+/** How cards fill the window: as a mosaic, in a fixed number of columns, or with sizes set by hand. */
+export const LAYOUTS = ['auto', 'one', 'two', 'three', 'free'] as const;
+export type Layout = (typeof LAYOUTS)[number];
+
+/** `span` and `height` only apply to the free layout. */
 export interface CardLayout {
   /** Columns the card takes. */
   span: number;
@@ -114,6 +119,7 @@ export interface Tab {
   /** Repository paths in their custom order. */
   repos: string[];
   sort: Sort;
+  layout: Layout;
   cards: Record<string, CardLayout>;
 }
 

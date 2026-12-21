@@ -1,5 +1,5 @@
 /** Pure rules for tabs, card order and saved state. */
-import { SORTS, type CardLayout, type SavedState, type Settings, type Sort, type Tab } from './types';
+import { LAYOUTS, SORTS, type CardLayout, type Layout, type SavedState, type Settings, type Sort, type Tab } from './types';
 
 /** Limits and starting size of the panels, in pixels. */
 export const SIDEBAR = { min: 180, max: 560, normal: 256 };
@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS: Settings = { theme: 'dark', language: 'en', fontS
 export const UNTITLED = 'untitled';
 
 export const newId = () => crypto.randomUUID();
-export const newTab = (): Tab => ({ id: newId(), name: UNTITLED, repos: [], sort: 'custom', cards: {} });
+export const newTab = (): Tab => ({ id: newId(), name: UNTITLED, repos: [], sort: 'custom', layout: 'auto', cards: {} });
 export const newCard = (): CardLayout => ({ span: 1, height: null, collapsed: false, terminal: false });
 
 export interface SortInfo {
@@ -69,6 +69,7 @@ export function restore(saved: unknown): SavedState {
       name: text(t?.name, UNTITLED),
       repos,
       sort: SORTS.includes(t?.sort) ? t.sort : 'custom',
+      layout: LAYOUTS.includes(t?.layout) ? t.layout : 'auto',
       cards: Object.fromEntries(
         repos.map((r) => {
           const c = t.cards?.[r];
@@ -109,3 +110,30 @@ export const clamp = (value: number, min: number, max: number) => Math.min(max, 
 
 /** Columns that fit in a width, from 1 to 3. */
 export const columnsFor = (width: number) => clamp(Math.floor((width + 12) / 392), 1, 3);
+
+/** Columns for `count` cards in a layout that fills the window. */
+export function fillColumns(layout: Exclude<Layout, 'free'>, count: number, width: number): number {
+  // Four cards look better as 2 by 2 than as three and a lonely one.
+  if (layout === 'auto') return Math.min(columnsFor(width), count === 4 ? 2 : Math.max(1, count));
+  // A chosen number of columns is kept while the cards can still be read.
+  return Math.min({ one: 1, two: 2, three: 3 }[layout], Math.max(1, Math.floor((width + 12) / 252)));
+}
+
+/** Tracks of a grid with 6 columns, which 1, 2 and 3 cards divide evenly. */
+export const TRACKS = 6;
+
+/**
+ * Splits the window in equal rows and widens the last ones so that no hole is left.
+ * Rows never get so low that a card is useless: then the grid scrolls.
+ */
+export function fillGrid(cards: Pick<CardLayout, 'collapsed' | 'terminal'>[], columns: number): { rows: string; spans: number[] } {
+  const rows: string[] = [];
+  const spans: number[] = [];
+  for (let i = 0; i < cards.length; i += columns) {
+    const row = cards.slice(i, i + columns);
+    const open = row.filter((c) => !c.collapsed);
+    rows.push(open.length ? `minmax(${open.some((c) => c.terminal) ? 440 : 280}px, 1fr)` : 'auto');
+    spans.push(...row.map(() => TRACKS / row.length));
+  }
+  return { rows: rows.join(' '), spans };
+}

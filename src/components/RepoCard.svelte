@@ -1,9 +1,9 @@
 <script lang="ts">
   import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronRight, CloudUpload, GitBranch, GripVertical, RefreshCw, SquareTerminal, TriangleAlert } from '@lucide/svelte';
-  import { api } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import { followPointer } from '../lib/drag';
   import { t } from '../lib/i18n.svelte';
+  import { commonItems, remoteActions } from '../lib/repo-menu';
   import { terminals } from '../lib/terminals.svelte';
   import { clamp } from '../lib/workspace';
   import CommitList from './CommitList.svelte';
@@ -11,7 +11,8 @@
   import Menu from './Menu.svelte';
   import TerminalPanel from './TerminalPanel.svelte';
 
-  let { path, columns, onDrag }: { path: string; columns: number; onDrag: (on: boolean) => void } = $props();
+  /** With `fill`, the grid decides the size of the card. */
+  let { path, columns, fill, onDrag }: { path: string; columns: number; fill: boolean; onDrag: (on: boolean) => void } = $props();
 
   const repo = $derived(app.repo(path));
   const card = $derived(app.card(path));
@@ -19,7 +20,13 @@
   const index = $derived(app.order.indexOf(path));
   const session = $derived(terminals.id(app.tab.id, path));
   const branch = $derived(status?.branch ?? (status?.head ? t('detached', { id: status.head.slice(0, 7) }) : t('noBranch')));
-  const published = $derived(!!status?.upstream || !status?.hasRemote);
+  const can = $derived(remoteActions(repo));
+  const height = $derived(fill ? null : card.height);
+  const sizes = $derived([
+    { label: t('wider'), run: () => card.span++, disabled: card.span >= columns },
+    { label: t('narrower'), run: () => (card.span = Math.min(card.span, columns) - 1), disabled: Math.min(card.span, columns) <= 1 },
+    { label: t('fitContent'), run: () => (card.height = null), disabled: card.height === null },
+  ]);
   let article: HTMLElement;
   let content = $state<HTMLElement>();
 
@@ -33,7 +40,7 @@
   }
 </script>
 
-<article bind:this={article}>
+<article class={{ fill: fill && !card.collapsed }} bind:this={article}>
   <header class="row">
     <span
       class="grip"
@@ -53,15 +60,10 @@
     <Menu
       label={t('options')}
       items={[
-        { label: t('refresh'), run: () => app.refresh(path) },
-        { label: t('discardAll'), run: () => app.discard(path, status!.changes), disabled: !status?.changes.length, danger: true },
-        { label: t('reveal'), run: () => api.reveal(path).catch((e) => app.fail(e, path)), divider: true },
-        { label: t('copyPath'), run: () => app.copy(path, t('copied')) },
+        ...commonItems(path),
         { label: t('moveEarlier'), run: () => app.stepCard(path, -1), disabled: index === 0, divider: true },
         { label: t('moveLater'), run: () => app.stepCard(path, 1), disabled: index === app.order.length - 1 },
-        { label: t('wider'), run: () => card.span++, disabled: card.span >= columns },
-        { label: t('narrower'), run: () => (card.span = Math.min(card.span, columns) - 1), disabled: Math.min(card.span, columns) <= 1 },
-        { label: t('fitContent'), run: () => (card.height = null), disabled: card.height === null },
+        ...(fill ? [] : sizes),
         { label: t('removeFromTab'), run: () => app.toggleRepo(path), divider: true },
       ]}
     />
@@ -70,29 +72,29 @@
   <div class="row sync">
     <button class="branch row" onclick={() => (app.branchPicker = path)} disabled={!status} title={t('switchBranch')}><GitBranch size={14} /><span class="cut">{status ? branch : '…'}</span></button>
     <span class="grow"></span>
-    <button class="icon" disabled={!!repo.busy || !status?.hasRemote} aria-label={t('fetch')} title={t('fetch')} onclick={() => app.fetch(path)}><RefreshCw size={15} class={repo.busy === 'fetch' ? 'spin' : ''} /></button>
-    <button class="icon" disabled={!!repo.busy || !status?.upstream} aria-label={t('pull')} title={t('pull')} onclick={() => app.pull(path)}>{#if repo.busy === 'pull'}<RefreshCw size={15} class="spin" />{:else}<ArrowDownToLine size={15} />{/if}</button>
-    <button class={['icon', { hot: status?.hasRemote && (status.ahead > 0 || !published) }]} disabled={!!repo.busy || !status?.hasRemote || !status.branch || !status.head} aria-label={t(published ? 'push' : 'publish')} title={t(published ? 'push' : 'publish')} onclick={() => app.push(path)}>
-      {#if repo.busy === 'push'}<RefreshCw size={15} class="spin" />{:else if published}<ArrowUpFromLine size={15} />{:else}<CloudUpload size={16} />{/if}
+    <button class="icon" disabled={!can.fetch} aria-label={t('fetch')} title={t('fetch')} onclick={() => app.fetch(path)}><RefreshCw size={15} class={repo.busy === 'fetch' ? 'spin' : ''} /></button>
+    <button class="icon" disabled={!can.pull} aria-label={t('pull')} title={t('pull')} onclick={() => app.pull(path)}>{#if repo.busy === 'pull'}<RefreshCw size={15} class="spin" />{:else}<ArrowDownToLine size={15} />{/if}</button>
+    <button class={['icon', { hot: status?.hasRemote && (status.ahead > 0 || !can.published) }]} disabled={!can.push} aria-label={t(can.published ? 'push' : 'publish')} title={t(can.published ? 'push' : 'publish')} onclick={() => app.push(path)}>
+      {#if repo.busy === 'push'}<RefreshCw size={15} class="spin" />{:else if can.published}<ArrowUpFromLine size={15} />{:else}<CloudUpload size={16} />{/if}
     </button>
   </div>
 
   {#if !card.collapsed}
-    <div class={['content', { fixed: card.height !== null }]} bind:this={content} style:height={card.height === null ? null : `${card.height}px`}>
+    <div class={['content', { fixed: fill || height !== null }]} bind:this={content} style:height={height === null ? null : `${height}px`}>
       <div class="lists">
         {#if repo.error}
           <p class="alert"><TriangleAlert size={15} />{app.errorText(repo.error, path)}</p>
         {:else if status}
           <div>
             {#if status.operation}<p class="alert warn"><TriangleAlert size={15} />{t('inProgress', { name: status.operation })}</p>{/if}
-            <FileList {path} type="conflict" files={status.conflicts} />
-            <FileList {path} type="staged" files={status.staged} />
-            {#if status.staged.length || repo.message}
+            {#if app.changes(path) || repo.message}
               <form onsubmit={(e) => { e.preventDefault(); void app.commit(path); }}>
                 <textarea class="field" rows={Math.min(6, repo.message.split('\n').length)} bind:value={app.repos[path].message} placeholder={t('commitMessage')} aria-label={t('commitMessage')} onkeydown={(e) => { if (e.key === 'Enter' && e.metaKey) { e.preventDefault(); void app.commit(path); } }}></textarea>
-                <button class="primary" disabled={!repo.message.trim() || !status.staged.length || !!repo.busy}>{t('commit')}</button>
+                <button class="primary" title={status.staged.length ? null : t('stageFirst')} disabled={!repo.message.trim() || !status.staged.length || !!repo.busy}>{t('commit')}</button>
               </form>
             {/if}
+            <FileList {path} type="conflict" files={status.conflicts} />
+            <FileList {path} type="staged" files={status.staged} />
             <FileList {path} type="worktree" files={status.changes} />
             {#if !app.changes(path)}<p class="clean muted">{t('clean')}</p>{/if}
           </div>
@@ -106,12 +108,14 @@
       {#if card.terminal}{#key session}<TerminalPanel id={session} {path} />{/key}{/if}
     </div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <span class="corner" title={t('resizeCard')} onpointerdown={resize}></span>
+    {#if !fill}<span class="corner" title={t('resizeCard')} onpointerdown={resize}></span>{/if}
   {/if}
 </article>
 
 <style>
   article { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; container-type: inline-size; }
+  .fill { display: flex; flex-direction: column; height: 100%; }
+  .fill > .content { flex: 1; min-height: 0; }
   header { padding: 6px 6px 6px 5px; border-bottom: 1px solid var(--line); gap: 2px; }
   h3 { font-size: 1.06em; margin-left: 3px; }
   .grip { color: var(--muted); cursor: grab; display: inline-flex; padding: 4px 1px; }

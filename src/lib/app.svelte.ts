@@ -56,7 +56,7 @@ class App {
   dialog = $state<'settings' | 'about' | null>(null);
   branchPicker = $state<string | null>(null);
   renaming = $state<string | null>(null);
-  /** Terminals without a repository, shared by every tab. */
+  /** Terminals of the bottom panel, shared by every tab. */
   globals = $state<string[]>([]);
   activeGlobal = $state('');
   dock = $state(false);
@@ -426,7 +426,7 @@ class App {
   async discard(path: string, files: FileChange[]) {
     const fresh = files.filter((f) => f.kind === 'untracked').length;
     const tracked = files.length - fresh;
-    const title = files.length === 1 ? t('discardTitle', { name: files[0].path.split('/').pop()! }) : t('discardManyTitle', { n: files.length });
+    const title = files.length === 1 ? t('discardTitle', { name: files[0].path.split('/').pop()!, repo: this.name(path) }) : t('discardManyTitle', { n: files.length, repo: this.name(path) });
     const body = [tracked ? t('discardTracked', { n: tracked }) : '', fresh ? t('discardNew', { n: fresh }) : ''].filter(Boolean);
     if (await this.ask(title, body, t('discard'))) await this.run(path, 'discard', () => api.discard(path, files.map((f) => f.path)));
   }
@@ -451,10 +451,7 @@ class App {
     const busy = (await api.busyTerminals()).filter((id) => open.includes(id));
     if (busy.length) {
       const names = busy
-        .map((id) => {
-          const repo = terminals.repo(id);
-          return repo === null ? terminals.title(id) : this.name(repo);
-        })
+        .map(this.terminalName)
         .join(', ');
       if (!(await this.ask(t('runningTitle'), [t('runningBody', { names })], t('endAll')))) return false;
     }
@@ -467,8 +464,14 @@ class App {
     if (await this.#endTerminals([terminals.id(tab.id, path)])) tab.cards[path].terminal = false;
   }
 
-  addGlobal() {
-    const id = terminals.globalId(1 + Math.max(0, ...this.globals.map((g) => Number(g.split('|')[1]))));
+  terminalName = (id: string) => {
+    const repo = terminals.repo(id);
+    return repo === null ? `${t('terminal')} ${terminals.number(id)}` : this.name(repo);
+  };
+
+  /** Opens a terminal in the bottom panel, in a repository or in the user's folder. */
+  addGlobal(repo?: string) {
+    const id = terminals.globalId(1 + Math.max(0, ...this.globals.map(terminals.number)), repo);
     this.globals.push(id);
     this.activeGlobal = id;
     this.dock = true;

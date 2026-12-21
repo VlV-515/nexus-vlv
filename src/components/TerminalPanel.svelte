@@ -20,7 +20,7 @@
 
 <style>
   section { border-top: 1px solid var(--line); background: var(--bg); border-radius: 0 0 9px 9px; height: 260px; display: grid; grid-template-rows: auto minmax(0, 1fr); flex: none; }
-  :global(.fixed) > section { flex: 1.3 1 0; height: auto; }
+  :global(.fixed) > section { flex: 1.3 1 0; height: auto; min-height: 0; }
   header { padding: 2px 6px 2px 11px; }
   .host { padding: 2px 4px 8px 11px; overflow: hidden; }
 </style>

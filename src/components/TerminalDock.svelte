@@ -7,7 +7,7 @@
   import { DOCK } from '../lib/workspace';
   import Splitter from './Splitter.svelte';
 
-  /** Terminals that belong to no repository. They are the same in every tab. */
+  /** Terminals that belong to no card. They are the same in every tab. */
   const show = (id: string) => (host: HTMLElement) => untrack(() => terminals.attach(id, host, (e) => app.fail(e)));
 </script>
 
@@ -17,8 +17,8 @@
     <div class="row tabs">
       {#each app.globals as id (id)}
         <div class={['row', 'tab', { active: id === app.activeGlobal }]}>
-          <button class="row" aria-pressed={id === app.activeGlobal} onclick={() => (app.activeGlobal = id)}><SquareTerminal size={14} />{terminals.title(id)}</button>
-          <button class="icon" aria-label="{t('endTerminal')}: {terminals.title(id)}" title={t('endTerminal')} onclick={() => app.endGlobal(id)}><X size={13} /></button>
+          <button class="row" aria-pressed={id === app.activeGlobal} title={terminals.repo(id)} onclick={() => (app.activeGlobal = id)}><SquareTerminal size={14} />{app.terminalName(id)}</button>
+          <button class="icon" aria-label="{t('endTerminal')}: {app.terminalName(id)}" title={t('endTerminal')} onclick={() => app.endGlobal(id)}><X size={13} /></button>
         </div>
       {/each}
     </div>

@@ -7,7 +7,7 @@ import { api, asError } from './api';
 import { t } from './i18n.svelte';
 import { FONT, terminalTheme } from './theme';
 
-/** Marks the terminals that belong to no tab or repository. */
+/** Marks the terminals that belong to no tab: `global|number`, plus the repository they start in, if any. */
 const GLOBAL = 'global|';
 
 interface Session {
@@ -23,10 +23,11 @@ class Terminals {
   #fontSize = 13;
 
   id = (tab: string, repo: string) => `${tab}|${repo}`;
-  globalId = (n: number) => GLOBAL + n;
-  repo = (id: string) => (id.startsWith(GLOBAL) ? null : id.slice(id.indexOf('|') + 1));
-  /** Name of a terminal without a repository. */
-  title = (id: string) => `${t('terminal')} ${id.slice(GLOBAL.length)}`;
+  globalId = (n: number, repo?: string) => GLOBAL + n + (repo ? `|${repo}` : '');
+  /** Number of a terminal without a tab. */
+  number = (id: string) => parseInt(id.slice(GLOBAL.length));
+  /** Folder it starts in; `null` is the user's. */
+  repo = (id: string) => id.slice(id.startsWith(GLOBAL) ? id.indexOf('|', GLOBAL.length) + 1 || id.length : id.indexOf('|') + 1) || null;
   has = (id: string) => this.#sessions.has(id);
   ids = () => [...this.#sessions.keys()];
 
