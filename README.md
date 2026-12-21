@@ -1,0 +1,128 @@
+# Nexus vlv
+
+<p align="center">
+  <img src="docs/images/app-icon.png" width="128" height="128" alt="Nexus vlv app icon">
+</p>
+
+<p align="center">
+  <strong>Every repository your task touches, in one tab.</strong><br>
+  A Git workspace for macOS that brings together repositories from different projects.
+</p>
+
+<p align="center">
+  <a href="https://github.com/VlV-515/nexus-vlv">View source</a>
+  ·
+  <a href="https://github.com/VlV-515/nexus-vlv/releases">Releases</a>
+  ·
+  <a href="https://sourceforge.net/projects/nexus-vlv/">SourceForge</a>
+  ·
+  <a href="#get-nexus-vlv">Get it</a>
+  ·
+  <a href="docs/usage.md">Usage guide</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white" alt="macOS 13 or later">
+  <img src="https://img.shields.io/badge/Rust-Tauri%202-DEA584?logo=rust&logoColor=white" alt="Built with Rust and Tauri 2">
+  <img src="https://img.shields.io/badge/Telemetry-None-2D7FF9" alt="No telemetry">
+  <img src="https://img.shields.io/badge/Price-Free-2DA44E" alt="Free to use">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8A2BE2" alt="MIT License"></a>
+</p>
+
+![Nexus vlv with three repositories of one task, two of them with a running terminal](docs/images/workspace.png)
+
+One feature rarely lives in one repository. The login service, the Docker stack and the web client each have their own branch, their own changes and their own terminal. Editors show every repository in the workspace at once, and cannot mix two workspaces.
+
+Nexus vlv gives each task a tab. Check the repositories the task needs, from any project, and work on just those.
+
+## Why Nexus vlv?
+
+- **A tab per task.** Name it after the ticket. Your tabs, their repositories and their layout come back when you reopen the app.
+- **Mix projects freely.** Put a back-end service next to a front-end that lives in another folder.
+- **It finds everything.** Nested repositories are listed even when their parent ignores them.
+- **Git at a glance.** Staged files, changes, commits waiting to be pushed and commits already on the remote, for every repository side by side.
+- **Real diffs.** Side by side, with syntax colors, for a file or a whole commit.
+- **A terminal in each card.** Start the API, the database and the client in one place, and leave them running while you change tabs.
+- **Small and private.** The app is about 7 MB. It uses the Git you already have, needs no account and sends no telemetry.
+
+![Side-by-side diff of a Go file](docs/images/diff.png)
+
+## At a glance
+
+| Nexus vlv does | Nexus vlv leaves to other tools |
+| --- | --- |
+| Stage, unstage, commit and discard | Stash, merge, rebase and conflict editing |
+| Fetch, pull, push and publish a branch | Pull requests and issue trackers |
+| Search, switch and create branches | Branch deletion and history graphs |
+| Show file and commit diffs | Editing code |
+| Run a terminal per repository | Windows and Linux |
+
+![Branch picker with local and remote branches](docs/images/branches.png)
+
+## Ayu, dark and light
+
+Choose Ayu dark, Ayu light or follow the system. The interface starts in 🇺🇸 English and also speaks 🇲🇽 Español.
+
+![The same workspace in Ayu light and Spanish](docs/images/light-spanish.png)
+
+## Get Nexus vlv
+
+### Download
+
+Release files are published in [GitHub Releases](https://github.com/VlV-515/nexus-vlv/releases) and mirrored in [SourceForge](https://sourceforge.net/projects/nexus-vlv/).
+
+Builds are ad-hoc signed and not notarized, so macOS may show a Gatekeeper warning on first launch.
+
+### Build it yourself
+
+You need macOS 13 or later, the Xcode Command Line Tools, [Node.js](https://nodejs.org) 22 or later and [Rust](https://rustup.rs) (current stable).
+
+```sh
+git clone https://github.com/VlV-515/nexus-vlv.git
+cd nexus-vlv
+npm install
+```
+
+Build the app and open it:
+
+```sh
+./scripts/package-app.sh && open "dist/Nexus vlv.app"
+```
+
+The first build takes a couple of minutes because it compiles every dependency. Later builds reuse that work.
+
+### Run it while you develop
+
+```sh
+npm run tauri dev
+```
+
+The interface reloads when you save, and the app restarts when you change Rust code.
+
+## First steps
+
+1. Click **Add project** and choose a folder. Every Git repository inside it appears in the sidebar.
+2. Check the repositories your task needs.
+3. Double-click the tab to name it.
+4. Click a file or a commit to see its diff, or the branch to change it.
+
+The [usage guide](docs/usage.md) covers the rest, shortcuts included.
+
+> **One folder, one branch.** A repository can be in several tabs, but it is still the same folder on disk. Changing its branch in one tab changes it in all of them.
+
+## Privacy
+
+Nexus vlv has no server. It only uses the network when Git does: when you fetch, pull or push, or when you turn on automatic fetch. Projects, tabs and settings are saved on your Mac, without credentials or terminal output.
+
+## Learn more
+
+- [Usage guide](docs/usage.md)
+- [Commands](docs/commands.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Release guide](docs/release.md)
+
+Ideas and bug reports are welcome in [GitHub Issues](https://github.com/VlV-515/nexus-vlv/issues).
+
+## License
+
+Copyright (c) 2026 VlV. Free and open source under the [MIT License](LICENSE).

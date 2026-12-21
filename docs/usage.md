@@ -1,0 +1,100 @@
+# Usage guide
+
+## Projects
+
+A project is a folder. **Add project** (`⌘O`) looks for Git repositories in it and
+up to five levels below, including repositories ignored by their parent. It skips
+`node_modules`, `vendor`, `target`, `dist` and hidden folders.
+
+The project menu (`…`) can scan the folder again, show linked worktrees, or
+remove the project from the list. Removing it never deletes files.
+
+## Tabs
+
+Each tab holds the repositories of one task. Double-click its name to rename it
+and drag it to reorder it. The checkboxes in the sidebar always refer to the tab
+that is open.
+
+The same repository can be in several tabs, but it is one folder: its branch and
+its changes are the same in all of them.
+
+## Cards
+
+- **Move:** drag the dotted handle, or use **Move earlier** and **Move later** in
+  the card menu. Moving a card switches the order to Custom.
+- **Resize:** drag the lower right corner, or use **Wider** and **Narrower**.
+- **Sort:** custom, name, project, branch, most changes or most recent commit.
+  Each tab remembers its own.
+
+## Changes
+
+- `+` stages a file and `−` unstages it. The buttons in the section title act on
+  every file.
+- Write the message and press `⌘Enter` to commit what is staged.
+- The curved arrow discards changes, always after asking:
+  - A tracked file goes back to its staged or last committed version. **This
+    cannot be undone.**
+  - A new file goes to the Trash.
+
+The letters are Git's: `M` modified, `A` added, `D` deleted, `R` renamed,
+`U` untracked, `!` in conflict.
+
+## Commits and remotes
+
+**Not pushed** lists the commits that exist only on your Mac; **On the remote**
+lists the rest. The numbers next to the name count commits to pull (`↓`) and to
+push (`↑`).
+
+The three buttons fetch, pull and push. A branch that is not on the remote yet
+shows **Publish** instead of push. Pull uses your own Git configuration.
+
+If Git rejects something, the app shows Git's message as it is.
+
+## Branches
+
+Click the branch to search, switch or create one, from the current branch or from
+another. Choosing a remote branch creates the local one that follows it. If your
+changes would be overwritten, Git refuses and nothing is lost.
+
+## Diffs
+
+Click a file to compare it, with the old version on the left. Click a commit to
+see its message and all its files. The arrows jump between changes and `Esc`
+closes the window. Binary files and files over 2 MB are not shown.
+
+## Terminals
+
+Each repository has its own terminal in each tab. It opens your login shell in
+the repository folder.
+
+- Hiding the terminal, collapsing the card or changing tabs leaves commands
+  running.
+- The trash button ends the terminal.
+- Closing a tab or the app ends its terminals. If something is running, the app
+  asks first.
+- Terminals do not survive closing the app.
+
+## Settings
+
+Language, theme, text size and automatic fetch (off by default, and only for the
+repositories in the open tab).
+
+## Shortcuts
+
+| Action | Shortcut |
+| --- | --- |
+| Add project | `⌘O` |
+| New tab | `⌘T` |
+| Close tab | `⌘W` |
+| Next or previous tab | `⇧⌘]` / `⇧⌘[` |
+| Refresh | `⌘R` |
+| Commit | `⌘Enter` in the message |
+| Settings | `⌘,` |
+
+## Problems
+
+- **"Git is not installed":** run `xcode-select --install`.
+- **A remote asks for a password:** the app never asks for credentials. Sign in
+  once from a terminal so that your credential helper or SSH agent has them.
+- **macOS blocks the app:** open **System Settings > Privacy & Security** and
+  choose **Open Anyway**. Builds are not notarized.

@@ -1,0 +1,81 @@
+# Architecture
+
+Nexus vlv is a Tauri 2 app. Rust does everything that touches the Mac: Git,
+folders, terminals and saved data. A Svelte 5 interface runs in the system
+WebView and calls Rust through commands.
+
+```text
+Svelte components ── lib/app.svelte.ts ── lib/api.ts
+                                             │ commands      ▲ events
+                                             ▼               │
+                       commands.rs ── git/ discovery store terminal watcher
+```
+
+## Rust: `src-tauri/src`
+
+| File | Responsibility |
+| --- | --- |
+| `lib.rs` | Starts the app and registers commands |
+| `commands.rs` | Thin commands: validate, call a module, return |
+| `git/runner.rs` | Runs the system `git`, with time limits and one write at a time per repository |
+| `git/{status,log,diff,branch,actions}.rs` | Read and change repositories |
+| `discovery.rs` | Finds repositories inside a project |
+| `watcher.rs` | Reports changes on disk for the repositories on screen |
+| `terminal.rs` | Shells in pseudo-terminals: output, size, running commands and shutdown |
+| `shell_env.rs` | Reads the environment of the login shell once |
+| `store.rs` | Saves the state |
+| `menu.rs` | Native menu in both languages |
+
+## Interface: `src`
+
+| File | Responsibility |
+| --- | --- |
+| `lib/app.svelte.ts` | All shared state and every action |
+| `lib/workspace.ts` | Pure rules: order, tabs and saved state. Tested. |
+| `lib/api.ts` | The only door to Rust |
+| `lib/demo.ts` | Fictional data for the browser. Not part of a release. |
+| `lib/i18n.svelte.ts` | Texts in English and Spanish |
+| `lib/{theme,monaco}.ts`, `app.css` | Ayu colors for the interface, the diff and the terminal |
+| `lib/terminals.svelte.ts` | Keeps terminals alive while their cards come and go |
+| `components/` | What is on screen |
+
+## Decisions
+
+**The system Git instead of a library.** Hooks, SSH, credential helpers and
+configuration work exactly as in the terminal. Arguments are passed as a list,
+never as shell text, and Git is told not to prompt for credentials.
+
+**Reading never locks.** Status runs with `GIT_OPTIONAL_LOCKS=0`, so watching a
+repository does not get in the way of a command in the terminal. Actions on the
+same repository wait for each other.
+
+**Discovery ignores `.gitignore`.** A workspace repository often ignores the
+repositories nested in it, and those are the ones people want to see.
+
+**Only what is on screen is watched.** Other repositories refresh when the window
+gets focus.
+
+**The login shell's environment.** An app opened from Finder does not get the
+user's `PATH`. Without it, hooks and tools such as `nvm` would fail.
+
+**Terminals belong to a tab and a repository.** Output waits when the interface
+falls behind, so a noisy command cannot fill the memory. Closing a terminal ends
+its whole process group.
+
+**Monaco loads on demand.** It is most of the interface's size, and it is only
+needed when a diff opens.
+
+## Saved data
+
+`~/Library/Application Support/dev.vlv.nexusvlv/state.json` holds projects, tabs,
+card layout and settings, with a version number. It is written to a temporary file
+and then renamed. A file that cannot be read is set aside with another name, never
+overwritten. It holds no credentials, file contents or terminal output.
+
+`NEXUS_DATA_DIR` points the app to another folder, for testing.
+
+## Security
+
+The interface can only call the commands registered in `lib.rs` and the permissions
+in `src-tauri/capabilities/default.json`. Its Content Security Policy allows no
+remote scripts or connections. Links open in the browser.

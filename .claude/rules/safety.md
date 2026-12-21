@@ -1,0 +1,14 @@
+# Safety of the user's repositories
+
+The app works on real code. Losing it is the worst bug it can have.
+
+- Discarding always asks first, says how many files and whether it can be undone.
+  New files go to the Trash; they are never deleted.
+- Never add `--force`, `reset --hard`, `clean` or `checkout -f`.
+- Run Git only through `git/runner.rs`: arguments as a list, paths after `--`,
+  never shell text. Reads keep `GIT_OPTIONAL_LOCKS=0`.
+- Show Git's own message when it fails. Do not retry with stronger options.
+- Never ask for, store or log credentials, file contents or terminal output.
+- No telemetry and no network use apart from Git.
+- Test over temporary repositories with a local remote and `NEXUS_DATA_DIR`, never
+  over the user's repositories.
