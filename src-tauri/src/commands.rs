@@ -1,0 +1,194 @@
+//! Thin layer between the interface and the modules that do the work.
+
+use crate::discovery::{self, FoundRepo};
+use crate::error::{AppError, Result};
+use crate::git::{actions, branch, diff, log, status};
+use crate::store::Store;
+use crate::terminal::Terminals;
+use crate::watcher::RepoWatcher;
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::{AppHandle, Emitter, State};
+
+/// Runs blocking work outside the interface thread.
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| AppError::new("io", e.to_string()))?
+}
+
+async fn in_repo<T: Send + 'static>(repo: PathBuf, work: impl FnOnce(&Path) -> Result<T> + Send + 'static) -> Result<T> {
+    blocking(move || {
+        if !repo.is_absolute() || discovery::repo_kind(&repo).is_none() {
+            return Err(AppError::new("missing_folder", repo.to_string_lossy()));
+        }
+        work(&repo)
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn load_state(store: State<Store>) -> Result<Option<Value>> {
+    store.load()
+}
+
+#[tauri::command]
+pub fn save_state(store: State<Store>, state: Value) -> Result<()> {
+    store.save(&state)
+}
+
+#[tauri::command]
+pub async fn discover(root: PathBuf, worktrees: bool) -> Result<Vec<FoundRepo>> {
+    blocking(move || {
+        if !root.is_dir() {
+            return Err(AppError::new("missing_folder", root.to_string_lossy()));
+        }
+        Ok(discovery::discover(&root, worktrees))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn repo_status(repo: PathBuf) -> Result<status::Status> {
+    in_repo(repo, status::status).await
+}
+
+#[tauri::command]
+pub async fn repo_log(repo: PathBuf, scope: log::Scope, skip: u32, limit: u32) -> Result<log::Page> {
+    in_repo(repo, move |r| log::page(r, scope, skip, limit.min(200))).await
+}
+
+#[tauri::command]
+pub async fn commit_detail(repo: PathBuf, id: String) -> Result<log::CommitDetail> {
+    in_repo(repo, move |r| log::detail(r, &id)).await
+}
+
+#[tauri::command]
+pub async fn file_diff(repo: PathBuf, source: diff::Source, path: String, from: Option<String>) -> Result<diff::Diff> {
+    in_repo(repo, move |r| diff::load(r, &source, &path, from.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn stage(repo: PathBuf, paths: Vec<String>) -> Result<()> {
+    in_repo(repo, move |r| actions::stage(r, &paths)).await
+}
+
+#[tauri::command]
+pub async fn unstage(repo: PathBuf, paths: Vec<String>) -> Result<()> {
+    in_repo(repo, move |r| actions::unstage(r, &paths)).await
+}
+
+#[tauri::command]
+pub async fn discard(repo: PathBuf, paths: Vec<String>) -> Result<()> {
+    in_repo(repo, move |r| actions::discard(r, &paths)).await
+}
+
+#[tauri::command]
+pub async fn commit(repo: PathBuf, message: String) -> Result<()> {
+    in_repo(repo, move |r| actions::commit(r, &message)).await
+}
+
+#[tauri::command]
+pub async fn fetch(repo: PathBuf) -> Result<()> {
+    in_repo(repo, actions::fetch).await
+}
+
+#[tauri::command]
+pub async fn pull(repo: PathBuf) -> Result<()> {
+    in_repo(repo, actions::pull).await
+}
+
+#[tauri::command]
+pub async fn push(repo: PathBuf) -> Result<()> {
+    in_repo(repo, actions::push).await
+}
+
+#[tauri::command]
+pub async fn branches(repo: PathBuf) -> Result<Vec<branch::Branch>> {
+    in_repo(repo, branch::list).await
+}
+
+#[tauri::command]
+pub async fn switch_branch(repo: PathBuf, name: String, remote: bool) -> Result<()> {
+    in_repo(repo, move |r| branch::switch(r, &name, remote)).await
+}
+
+#[tauri::command]
+pub async fn create_branch(repo: PathBuf, name: String, from: Option<String>) -> Result<()> {
+    in_repo(repo, move |r| branch::create(r, &name, from.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn watch(app: AppHandle, repos: Vec<PathBuf>) -> Result<()> {
+    blocking(move || {
+        use tauri::Manager;
+        app.state::<RepoWatcher>().set(&repos)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn reveal(repo: PathBuf) -> Result<()> {
+    in_repo(repo, |r| {
+        std::process::Command::new("/usr/bin/open").arg("-R").arg(r).status()?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn terminal_open(
+    app: AppHandle,
+    terminals: State<'_, Terminals>,
+    id: String,
+    repo: PathBuf,
+    cols: u16,
+    rows: u16,
+    output: Channel<InvokeResponseBody>,
+) -> Result<()> {
+    let (terminals, exit_id) = (terminals.inner().clone(), id.clone());
+    in_repo(repo, move |r| {
+        terminals.open(
+            &id,
+            r,
+            (cols, rows),
+            move |bytes| {
+                let _ = output.send(InvokeResponseBody::Raw(bytes));
+            },
+            move || {
+                let _ = app.emit("terminal-exit", exit_id);
+            },
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn terminal_write(terminals: State<'_, Terminals>, id: String, data: String) -> Result<()> {
+    let terminals = terminals.inner().clone();
+    blocking(move || terminals.write(&id, &data)).await
+}
+
+#[tauri::command]
+pub fn terminal_resize(terminals: State<Terminals>, id: String, cols: u16, rows: u16) -> Result<()> {
+    terminals.resize(&id, cols, rows)
+}
+
+#[tauri::command]
+pub fn terminal_drawn(terminals: State<Terminals>, id: String, bytes: usize) {
+    terminals.drawn(&id, bytes);
+}
+
+#[tauri::command]
+pub fn terminals_busy(terminals: State<Terminals>) -> Vec<String> {
+    terminals.busy()
+}
+
+#[tauri::command]
+pub async fn terminals_close(terminals: State<'_, Terminals>, ids: Vec<String>) -> Result<()> {
+    let terminals = terminals.inner().clone();
+    blocking(move || {
+        terminals.close(&ids);
+        Ok(())
+    })
+    .await
+}

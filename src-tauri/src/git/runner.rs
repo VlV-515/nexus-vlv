@@ -1,0 +1,124 @@
+//! Runs the system Git, so hooks, SSH, credentials and user configuration
+//! behave exactly as in a terminal.
+
+use crate::error::{AppError, Result};
+use crate::shell_env;
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+const READ_TIMEOUT: Duration = Duration::from_secs(60);
+const WRITE_TIMEOUT: Duration = Duration::from_secs(600);
+
+pub struct Output {
+    pub ok: bool,
+    pub stdout: Vec<u8>,
+    pub stderr: String,
+}
+
+impl Output {
+    pub fn text(&self) -> String {
+        String::from_utf8_lossy(&self.stdout).into_owned()
+    }
+}
+
+/// Read-only command; never takes `index.lock`.
+pub fn read(repo: &Path, args: &[&str]) -> Result<Output> {
+    exec(repo, args, None, true, READ_TIMEOUT)
+}
+
+/// Read-only command that must succeed.
+pub fn read_ok(repo: &Path, args: &[&str]) -> Result<Output> {
+    check(read(repo, args)?)
+}
+
+/// Command that changes the repository. One at a time per repository.
+pub fn write(repo: &Path, args: &[&str], stdin: Option<&[u8]>) -> Result<Output> {
+    let lock = repo_lock(repo);
+    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+    check(exec(repo, args, stdin, false, WRITE_TIMEOUT)?)
+}
+
+fn check(output: Output) -> Result<Output> {
+    if output.ok {
+        return Ok(output);
+    }
+    let detail = if output.stderr.trim().is_empty() { output.text() } else { output.stderr.clone() };
+    Err(AppError::new("git", detail.trim()))
+}
+
+fn repo_lock(repo: &Path) -> Arc<Mutex<()>> {
+    static LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+    LOCKS.get_or_init(Default::default).lock().unwrap().entry(repo.to_path_buf()).or_default().clone()
+}
+
+fn exec(repo: &Path, args: &[&str], stdin: Option<&[u8]>, read_only: bool, timeout: Duration) -> Result<Output> {
+    let env = shell_env::login_env();
+    let mut command = Command::new("git");
+    command.args(["-c", "core.quotepath=false", "-c", "color.ui=false"]).args(args).current_dir(repo);
+    command.envs(env);
+    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR"] {
+        command.env_remove(name);
+    }
+    command
+        // Paths are file names, never patterns: `[id].ts` must stay literal.
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_EDITOR", "true")
+        .env("GIT_MERGE_AUTOEDIT", "no")
+        .env("GIT_PAGER", "cat")
+        .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if read_only {
+        command.env("GIT_OPTIONAL_LOCKS", "0");
+    }
+    let mut child = command.spawn().map_err(|e| {
+        let code = if !repo.is_dir() { "missing_folder" } else { "git_missing" };
+        AppError::new(code, e.to_string())
+    })?;
+
+    let mut out = child.stdout.take().unwrap();
+    let mut err = child.stderr.take().unwrap();
+    let input = child.stdin.take().zip(stdin.map(<[u8]>::to_vec));
+    std::thread::spawn(move || {
+        if let Some((mut pipe, bytes)) = input {
+            let _ = pipe.write_all(&bytes);
+        }
+    });
+    // Collected through channels: a background process started by a hook can
+    // keep the pipes open after Git has finished.
+    let (out_tx, out_rx) = std::sync::mpsc::channel();
+    let (err_tx, err_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = out.read_to_end(&mut bytes);
+        let _ = out_tx.send(bytes);
+    });
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = err.read_to_end(&mut bytes);
+        let _ = err_tx.send(bytes);
+    });
+
+    let started = Instant::now();
+    let mut pause = Duration::from_millis(1);
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if started.elapsed() > timeout {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(AppError::new("timeout", args.first().copied().unwrap_or_default()));
+        }
+        std::thread::sleep(pause);
+        pause = (pause * 2).min(Duration::from_millis(20));
+    };
+    let stdout = out_rx.recv_timeout(Duration::from_secs(10)).map_err(|_| AppError::new("timeout", "output"))?;
+    let stderr = err_rx.recv_timeout(Duration::from_secs(2)).unwrap_or_default();
+    Ok(Output { ok: status.success(), stdout, stderr: String::from_utf8_lossy(&stderr).into_owned() })
+}
