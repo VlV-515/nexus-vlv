@@ -103,6 +103,6 @@
 <Toasts />
 
 <style>
-  .shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); height: 100%; }
+  .shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; }
   main { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 </style>
