@@ -3,6 +3,7 @@
   import { LETTER, splitPath, STEP } from '../lib/files';
   import { t } from '../lib/i18n.svelte';
   import type { Commit, CommitDetail } from '../lib/types';
+  import FileIcon from './FileIcon.svelte';
 
   let { path, commit, detail }: { path: string; commit: Commit; detail: CommitDetail } = $props();
   let shown = $state(STEP);
@@ -17,6 +18,7 @@
   {#each detail.files.slice(0, shown) as file, index (file.path)}
     {const [name, folder] = $derived(splitPath(file.path))}
     <button class="file" title={file.from ? `${file.from} → ${file.path}` : file.path} onclick={() => app.openCommit(path, commit, detail, index)}>
+      <FileIcon path={file.path} />
       <span class={['name', { gone: file.kind === 'deleted' }]}>{name}</span><span class="cut muted folder">{folder}</span>
       {#if file.added !== null}<span class="lines"><span class="plus">+{file.added}</span> <span class="minus">−{file.removed}</span></span>{/if}
       <b class="kind {file.kind}">{LETTER[file.kind]}</b>

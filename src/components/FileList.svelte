@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Check, FileCode, Minus, Plus, Undo2 } from '@lucide/svelte';
+  import { Check, Minus, Plus, Undo2 } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { LETTER, splitPath, STEP } from '../lib/files';
   import { t } from '../lib/i18n.svelte';
   import type { FileChange } from '../lib/types';
+  import FileIcon from './FileIcon.svelte';
 
   let { path, type, files }: { path: string; type: 'staged' | 'worktree' | 'conflict'; files: FileChange[] } = $props();
 
@@ -25,7 +26,7 @@
       {const [name, folder] = $derived(splitPath(file.path))}
       <div class="item">
         <button class="open" title={file.from ? `${file.from} → ${file.path}` : file.path} onclick={() => app.openFile(path, type, files, index)}>
-          <FileCode size={14} /><span class={['name', { gone: file.kind === 'deleted' }]}>{name}</span><span class="cut muted folder">{folder}</span>
+          <FileIcon path={file.path} /><span class={['name', { gone: file.kind === 'deleted' }]}>{name}</span><span class="cut muted folder">{folder}</span>
         </button>
         <span class="actions">
           {#if type === 'worktree'}
@@ -52,7 +53,6 @@
   .item:hover, .item:focus-within { background: var(--raised); }
   .open { flex: 1; display: flex; align-items: center; gap: 7px; text-align: left; border-radius: 0; padding: 3px 4px 3px 12px; }
   .open:hover { background: none; }
-  .open :global(svg) { color: var(--muted); }
   .name { white-space: nowrap; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
   .folder { flex: 1 4 0; font-size: 0.92em; }
   .gone { text-decoration: line-through; }

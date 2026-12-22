@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown, ChevronRight, File, Search } from '@lucide/svelte';
+  import { ChevronDown, ChevronRight, Search } from '@lucide/svelte';
   import { tick, untrack } from 'svelte';
   import { api } from '../lib/api';
   import { app } from '../lib/app.svelte';
@@ -7,6 +7,7 @@
   import { t } from '../lib/i18n.svelte';
   import type { FolderEntry } from '../lib/types';
   import { clamp, fileMarks, matchFiles, parents, treeRows } from '../lib/workspace';
+  import FileIcon from './FileIcon.svelte';
 
   let { repo, path }: { repo: string; path: string | null } = $props();
 
@@ -161,7 +162,8 @@
             style:height="{height}px"
             style:padding-left="{10 + row.depth * 14}px"
           >
-            {#if !row.folder}<File size={14} />{:else if open.has(row.path)}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
+            {#if row.folder}{#if open.has(row.path)}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}{:else if !searching}<span class="gap"></span>{/if}
+            <FileIcon path={row.path} folder={row.folder} open={open.has(row.path)} />
             <span class="name">{row.name}</span>
             {#if searching}<span class="cut muted folder">{splitPath(row.path)[1]}</span>{/if}
             {#if kind}<b class="kind {kind}">{LETTER[kind]}</b>{:else if row.folder && marks.folders.has(row.path)}<span class="dot"></span>{/if}
@@ -186,6 +188,7 @@
   .item:hover { background: var(--raised); }
   .item.active { background: var(--raised); box-shadow: inset 2px 0 var(--accent); }
   .item > :global(svg) { color: var(--muted); }
+  .gap { flex: none; width: 14px; }
   .name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
   .folder { flex: 1 1 0; font-size: 0.92em; }
   .kind, .dot { margin-left: auto; }
