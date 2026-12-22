@@ -1,11 +1,12 @@
 /** Pure rules for tabs, card order and saved state. */
+import { AYU, CODE_THEMES } from './code-themes';
 import { LAYOUTS, SORTS, type CardLayout, type FileKind, type FolderEntry, type Layout, type SavedState, type Settings, type Sizes, type Sort, type Status, type Tab } from './types';
 
 /** Limits and starting size of the panels, in pixels. */
 export const SIDEBAR = { min: 180, max: 560, normal: 256 };
 export const DOCK = { min: 120, max: 900, normal: 280 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'dark', language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: SIDEBAR.normal, dockHeight: DOCK.normal };
+export const DEFAULT_SETTINGS: Settings = { theme: 'dark', codeTheme: AYU, language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: SIDEBAR.normal, dockHeight: DOCK.normal };
 export const UNTITLED = 'untitled';
 
 export const newId = () => crypto.randomUUID();
@@ -47,6 +48,12 @@ export function moveTo<T>(list: T[], item: T, target: T): T[] {
   return next;
 }
 
+/** Puts first what has a place in `order`; the rest keeps the order it had. */
+export function inOrder<T>(list: T[], order: string[], key: (item: T) => string): T[] {
+  const place = new Map(order.map((k, i) => [k, i]));
+  return list.toSorted((a, b) => (place.get(key(a)) ?? Infinity) - (place.get(key(b)) ?? Infinity) || 0);
+}
+
 /** Fills whatever is missing or wrong in a saved file with safe values. */
 export function restore(saved: unknown): SavedState {
   const raw = (saved ?? {}) as Partial<SavedState>;
@@ -61,6 +68,7 @@ export function restore(saved: unknown): SavedState {
       name: text(p.name, p.path.split('/').pop()),
       worktrees: p.worktrees === true,
       collapsed: p.collapsed === true,
+      order: list(p.order).filter((r) => typeof r === 'string'),
     }));
   const tabs = list(raw.tabs).map((t): Tab => {
     const repos = [...new Set(list(t?.repos).filter((r) => typeof r === 'string'))];
@@ -98,6 +106,7 @@ export function restore(saved: unknown): SavedState {
     activeTab: tabs.some((t) => t.id === raw.activeTab) ? raw.activeTab! : tabs[0].id,
     settings: {
       theme: s.theme === 'light' || s.theme === 'system' ? s.theme : 'dark',
+      codeTheme: typeof s.codeTheme === 'string' && Object.hasOwn(CODE_THEMES, s.codeTheme) ? s.codeTheme : AYU,
       language: s.language === 'es' ? 'es' : 'en',
       fontSize: clamp(Number(s.fontSize) || 13, 11, 18),
       autoFetch: [5, 15, 30].includes(Number(s.autoFetch)) ? Number(s.autoFetch) : 0,

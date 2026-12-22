@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { ExternalLink, FileCode, FolderTree, Save, TextAlignStart, TriangleAlert, X } from '@lucide/svelte';
-  import { untrack } from 'svelte';
+  import { ExternalLink, FolderTree, Save, TextAlignStart, TriangleAlert, X } from '@lucide/svelte';
+  import { tick, untrack } from 'svelte';
   import { api, asError } from '../lib/api';
   import { app, type OpenFiles } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import { applyTheme, languageOf, monaco } from '../lib/monaco';
-  import { FONT, type Mode } from '../lib/theme';
+  import { FONT } from '../lib/theme';
   import type { FileText } from '../lib/types';
   import { textChange } from '../lib/workspace';
+  import FileIcon from './FileIcon.svelte';
   import FileTree from './FileTree.svelte';
   import Modal from './Modal.svelte';
 
@@ -37,7 +38,7 @@
 
   $effect(() => {
     if (!host) return;
-    applyTheme((document.documentElement.dataset.theme as Mode) ?? 'dark');
+    applyTheme(untrack(() => app.settings.codeTheme));
     const created = monaco.editor.create(host, {
       model: null,
       automaticLayout: true,
@@ -68,6 +69,13 @@
       editor = undefined;
       app.unsaved = null;
     };
+  });
+
+  $effect(() => {
+    const { theme, codeTheme } = app.settings;
+    // The window takes its colors in this same update.
+    void theme;
+    void tick().then(() => applyTheme(codeTheme));
   });
 
   function check() {
@@ -300,7 +308,7 @@
 <Modal label={path ?? t('fileTree', { name: app.name(repo) })} width="95vw" height="92vh" quiet onclose={() => void app.closeFiles()}>
   <div class="layout">
     <header class="row">
-      {#if path}<FileCode size={16} />{:else}<FolderTree size={16} />{/if}
+      {#if path}<FileIcon {path} />{:else}<FolderTree size={16} />{/if}
       <div class="title grow">
         <strong class="cut">{path?.split('/').pop() ?? app.name(repo)}{#if dirty}<span class="unsaved" role="img" aria-label={t('unsavedMark')} title={t('unsavedMark')}></span>{/if}</strong>
         <span class="cut muted selectable">{path ? `${app.name(repo)} / ${path}` : repo}</span>

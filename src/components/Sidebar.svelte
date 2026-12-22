@@ -6,20 +6,66 @@
   import { SIDEBAR } from '../lib/workspace';
   import { sidebarItems } from '../lib/repo-menu';
   import Menu from './Menu.svelte';
-  import MenuList, { type Anchor } from './MenuList.svelte';
+  import MenuList, { type Anchor, type MenuItem } from './MenuList.svelte';
   import Splitter from './Splitter.svelte';
 
   let query = $state('');
   /** Repository with its menu open. */
-  let menu = $state.raw<{ path: string; anchor: Anchor } | null>(null);
-  const openMenu = (e: MouseEvent, path: string) => (menu = { path, anchor: { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY } });
+  let menu = $state.raw<{ path: string; project: string; anchor: Anchor } | null>(null);
+  const openMenu = (e: MouseEvent, path: string, project: string) => (menu = { path, project, anchor: { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY } });
   const q = $derived(query.trim().toLowerCase());
   const list = (p: Project) =>
-    (app.found[p.id] ?? []).filter((r) => !q || r.name.toLowerCase().includes(q) || (app.repos[r.path]?.status?.branch ?? '').toLowerCase().includes(q));
+    app.reposOf(p).filter((r) => !q || r.name.toLowerCase().includes(q) || (app.repos[r.path]?.status?.branch ?? '').toLowerCase().includes(q));
   async function toggle(box: HTMLInputElement, path: string) {
     await app.toggleRepo(path);
     // Unchecking can be cancelled when a terminal is running.
     box.checked = app.tab.repos.includes(path);
+  }
+  /** What is being dragged: a project, or a repository inside its own project. */
+  let dragged = $state.raw<{ project: string; repo?: string } | null>(null);
+  let over = $state('');
+  function drag(e: DragEvent, project: string, repo?: string) {
+    e.stopPropagation();
+    dragged = { project, repo };
+    e.dataTransfer!.effectAllowed = 'move';
+    e.dataTransfer!.setData('text/plain', repo ?? project);
+  }
+  /** The other place is only valid for something of the same kind. */
+  const fits = (project: string, repo?: string) => !!dragged && (dragged.repo ? !!repo && dragged.project === project : !repo);
+  function hover(e: DragEvent, project: string, repo?: string) {
+    if (!fits(project, repo)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    over = repo ?? project;
+  }
+  function drop(e: DragEvent, project: Project, repo?: string) {
+    if (!fits(project.id, repo)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (repo) app.moveRepo(project, dragged!.repo!, repo);
+    else app.moveProject(dragged!.project, project.id);
+    release();
+  }
+  function release() {
+    dragged = null;
+    over = '';
+  }
+  /** Marks where it will land: it takes the place of the other one. */
+  function mark(all: string[], id: string, from?: string) {
+    if (!from || over !== id || from === id) return '';
+    return all.indexOf(from) < all.indexOf(id) ? 'after' : 'before';
+  }
+  /** The same as dragging, for the menus. */
+  function steps(all: string[], id: string, move: (target: string) => void): MenuItem[] {
+    const i = all.indexOf(id);
+    return [
+      { label: t('moveUp'), run: () => move(all[i - 1]), disabled: i <= 0, divider: true },
+      { label: t('moveDown'), run: () => move(all[i + 1]), disabled: i < 0 || i === all.length - 1 },
+    ];
+  }
+  function repoSteps(path: string, id: string) {
+    const project = app.projects.find((p) => p.id === id);
+    return project ? steps(app.reposOf(project).map((r) => r.path), path, (target) => app.moveRepo(project, path, target)) : [];
   }
   const nothing = $derived(!!q && app.projects.every((p) => !list(p).length));
 </script>
@@ -34,8 +80,16 @@
   <div class="list">
     {#each app.projects as project (project.id)}
       {const repos = $derived(list(project))}
-      <section>
-        <header class="row">
+      {const projects = $derived(app.projects.map((p) => p.id))}
+      <section
+        role="group"
+        aria-label={project.name}
+        class={[mark(projects, project.id, dragged?.repo ? undefined : dragged?.project), { dragged: dragged?.project === project.id && !dragged.repo }]}
+        ondragover={(e) => hover(e, project.id)}
+        ondrop={(e) => drop(e, project)}
+      >
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <header class="row" draggable="true" ondragstart={(e) => drag(e, project.id)} ondragend={release}>
           <button class="name row grow" aria-expanded={!project.collapsed} title={project.path} onclick={() => (project.collapsed = !project.collapsed)}>
             {#if project.collapsed}<ChevronRight size={14} />{:else}<ChevronDown size={14} />{/if}<span class="cut">{project.name}</span>
           </button>
@@ -44,6 +98,7 @@
             items={[
               { label: t('rescan'), run: () => app.scan(project) },
               { label: project.worktrees ? t('hideWorktrees') : t('showWorktrees'), run: () => app.toggleWorktrees(project) },
+              ...steps(projects, project.id, (target) => app.moveProject(project.id, target)),
               { label: t('removeProject'), run: () => app.removeProject(project), danger: true, divider: true },
             ]}
           />
@@ -57,7 +112,15 @@
           {#each repos as repo (repo.path)}
             {const state = $derived(app.repos[repo.path])}
             {const changes = $derived(app.changes(repo.path))}
-            <label class={['repo', { open: menu?.path === repo.path }]} title={repo.path} oncontextmenu={(e) => openMenu(e, repo.path)}>
+            <label
+              class={['repo', { open: menu?.path === repo.path, dragged: dragged?.repo === repo.path }, dragged?.project === project.id && mark(app.reposOf(project).map((r) => r.path), repo.path, dragged.repo)]}
+              title={repo.path}
+              draggable="true"
+              ondragstart={(e) => drag(e, project.id, repo.path)}
+              ondragend={release}
+              ondragover={(e) => hover(e, project.id, repo.path)}
+              ondrop={(e) => drop(e, project, repo.path)}
+              oncontextmenu={(e) => openMenu(e, repo.path, project.id)}>
               <input type="checkbox" checked={app.tab.repos.includes(repo.path)} onchange={(e) => toggle(e.currentTarget, repo.path)} />
               <span class="grow">
                 <span class="cut line">{repo.name}{#if repo.kind !== 'repo'}<small>{repo.kind}</small>{/if}</span>
@@ -86,7 +149,7 @@
     <span class="grow"></span>
     <button class="icon" aria-label={t('about')} title={t('about')} onclick={() => (app.dialog = 'about')}><Info size={16} /></button>
   </footer>
-  {#if menu}<MenuList label={app.name(menu.path)} items={sidebarItems(menu.path)} anchor={menu.anchor} onclose={() => (menu = null)} />{/if}
+  {#if menu}<MenuList label={app.name(menu.path)} items={[...sidebarItems(menu.path), ...repoSteps(menu.path, menu.project)]} anchor={menu.anchor} onclose={() => (menu = null)} />{/if}
 </aside>
 
 <style>
@@ -100,6 +163,9 @@
   header { padding: 6px 8px 2px 4px; }
   .name { font-weight: 600; color: var(--muted); padding: 2px 4px; gap: 3px; }
   .repo { display: flex; align-items: center; gap: 9px; padding: 4px 14px; }
+  .dragged { opacity: 0.5; }
+  .before { box-shadow: inset 0 2px var(--accent); }
+  .after { box-shadow: inset 0 -2px var(--accent); }
   .repo:hover, .repo.open { background: var(--raised); }
   .repo:has(:checked):not(.open) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
   .repo input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; flex: none; }

@@ -25,6 +25,7 @@ notify = "9"
 portable-pty = "0.9"
 libc = "0.2"
 objc2-foundation = { version = "0.3", features = ["NSFileManager", "NSURL", "NSString", "NSError"] }
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "SMErrors", "objc2", "objc2-foundation"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -3,7 +3,7 @@ import { api, asError } from './api';
 import { language, messages, t, type Key } from './i18n.svelte';
 import { terminals } from './terminals.svelte';
 import type { AppError, CardLayout, Commit, CommitDetail, DiffSource, FileChange, FoundRepo, Layout, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
-import { DEFAULT_SETTINGS, moveTo, newCard, newId, newTab, restore, sortRepos } from './workspace';
+import { DEFAULT_SETTINGS, inOrder, moveTo, newCard, newId, newTab, restore, sortRepos } from './workspace';
 
 const PAGE = 20;
 
@@ -210,7 +210,7 @@ class App {
       if (!path) return;
       const known = this.projects.find((p) => p.path === path);
       if (known) return await this.scan(known);
-      this.projects.push({ id: newId(), path, name: path.split('/').pop() || path, worktrees: false, collapsed: false });
+      this.projects.push({ id: newId(), path, name: path.split('/').pop() || path, worktrees: false, collapsed: false, order: [] });
       await this.scan(this.projects[this.projects.length - 1]);
     } catch (error) {
       this.fail(error);
@@ -244,6 +244,19 @@ class App {
     for (const tab of this.tabs) tab.repos.filter(gone).forEach((r) => this.#take(tab, r));
     this.projects = this.projects.filter((p) => p.id !== project.id);
     delete this.found[project.id];
+  }
+
+  /** Repositories of a project, in the order they are listed. */
+  reposOf = (project: Project) => inOrder(this.found[project.id] ?? [], project.order, (r) => r.path);
+
+  moveProject(id: string, target: string) {
+    this.projects = moveTo(this.projects.map((p) => p.id), id, target).map((i) => this.projects.find((p) => p.id === i)!);
+  }
+
+  moveRepo(project: Project, path: string, target: string) {
+    // Repositories out of sight, such as hidden worktrees, keep their place at the end.
+    const shown = this.reposOf(project).map((r) => r.path);
+    project.order = [...moveTo(shown, path, target), ...project.order.filter((r) => !shown.includes(r))];
   }
 
   #register(path: string) {

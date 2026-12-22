@@ -105,12 +105,17 @@ export interface AppError {
 
 export type LogScope = 'unpushed' | 'pushed';
 
+/** Whether the app opens with the Mac. macOS can leave it waiting for approval. */
+export type LoginItem = 'off' | 'on' | 'approval';
+
 export interface Project {
   id: string;
   path: string;
   name: string;
   worktrees: boolean;
   collapsed: boolean;
+  /** Order given by hand to its repositories. */
+  order: string[];
 }
 
 export const SORTS = ['custom', 'name', 'name-desc', 'project', 'branch', 'changes', 'recent'] as const;
@@ -152,6 +157,8 @@ export interface Tab {
 
 export interface Settings {
   theme: 'dark' | 'light' | 'system';
+  /** Colors of the code: `ayu` or a key of `CODE_THEMES`. */
+  codeTheme: string;
   language: 'en' | 'es';
   fontSize: number;
   /** Minutes between automatic fetches; 0 turns it off. */

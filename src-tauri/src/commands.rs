@@ -4,6 +4,7 @@ use crate::discovery::{self, FoundRepo};
 use crate::error::{AppError, Result};
 use crate::files;
 use crate::git::{actions, branch, diff, log, status};
+use crate::login_item::{self, LoginItem};
 use crate::store::Store;
 use crate::terminal::Terminals;
 use crate::watcher::RepoWatcher;
@@ -181,6 +182,16 @@ pub async fn reveal(repo: PathBuf) -> Result<()> {
         Ok(())
     })
     .await
+}
+
+#[tauri::command]
+pub async fn login_item() -> Result<LoginItem> {
+    blocking(|| Ok(login_item::status())).await
+}
+
+#[tauri::command]
+pub async fn set_login_item(on: bool) -> Result<LoginItem> {
+    blocking(move || login_item::set(on)).await
 }
 
 #[tauri::command]

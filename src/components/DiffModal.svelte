@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { ArrowDown, ArrowUp, FileCode, SquarePen, X } from '@lucide/svelte';
-  import { untrack } from 'svelte';
+  import { ArrowDown, ArrowUp, SquarePen, X } from '@lucide/svelte';
+  import { tick, untrack } from 'svelte';
   import { api, asError } from '../lib/api';
   import { app, type OpenDiff } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import { applyTheme, languageOf, monaco } from '../lib/monaco';
-  import { FONT, type Mode } from '../lib/theme';
+  import { FONT } from '../lib/theme';
   import type { FileDiff } from '../lib/types';
+  import FileIcon from './FileIcon.svelte';
   import Modal from './Modal.svelte';
 
   let { diff }: { diff: OpenDiff } = $props();
@@ -20,7 +21,7 @@
 
   $effect(() => {
     if (!host) return;
-    applyTheme((document.documentElement.dataset.theme as Mode) ?? 'dark');
+    applyTheme(untrack(() => app.settings.codeTheme));
     const created = monaco.editor.createDiffEditor(host, {
       readOnly: true,
       originalEditable: false,
@@ -55,6 +56,13 @@
       created.dispose();
       editor = undefined;
     };
+  });
+
+  $effect(() => {
+    const { theme, codeTheme } = app.settings;
+    // The window takes its colors in this same update.
+    void theme;
+    void tick().then(() => applyTheme(codeTheme));
   });
 
   function clear() {
@@ -124,7 +132,7 @@
 <Modal label={file?.path ?? diff.title} width="min(1500px, 95vw)" height="90vh" quiet onclose={close}>
   <div class="layout">
     <header class="row">
-      <FileCode size={16} />
+      <FileIcon path={file?.path ?? ''} />
       <div class="title grow">
         <strong class="cut">{isCommit ? diff.title : file?.path.split('/').pop()}</strong>
         <span class="cut muted selectable">{app.name(diff.repo)}{#if file}{' / '}{file.from ? `${file.from} → ` : ''}{file.path}{/if}</span>
@@ -142,7 +150,7 @@
           <p class="muted total">{t('files', { n: diff.files.length })}</p>
           {#each diff.files as f, i (f.path)}
             <button class={{ active: i === diff.index }} aria-current={i === diff.index} title={f.path} onclick={() => (diff.index = i)}>
-              <span class="cut">{f.path.split('/').pop()}</span><span class="cut muted folder">{f.path.split('/').slice(0, -1).join('/')}</span>
+              <FileIcon path={f.path} /><span class="cut">{f.path.split('/').pop()}</span><span class="cut muted folder">{f.path.split('/').slice(0, -1).join('/')}</span>
             </button>
           {/each}
         </nav>
@@ -165,9 +173,9 @@
   .body { display: grid; grid-template-columns: minmax(0, 1fr); }
   .body.listed { grid-template-columns: 230px minmax(0, 1fr); }
   nav { overflow: auto; border-right: 1px solid var(--line); background: var(--panel); padding: 8px 0; }
-  nav button { display: grid; width: 100%; text-align: left; border-radius: 0; padding: 4px 12px; line-height: 1.35; }
+  nav button { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: 7px; width: 100%; text-align: left; border-radius: 0; padding: 4px 12px; line-height: 1.35; }
   nav .active { background: var(--raised); box-shadow: inset 2px 0 var(--accent); }
-  .folder { font-size: 0.9em; }
+  .folder { font-size: 0.9em; grid-column: 2; }
   .message { padding: 2px 12px 10px; white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); margin-bottom: 8px; max-height: 30vh; overflow: auto; }
   .total { padding: 0 12px 4px; }
   .compare { display: grid; grid-template-rows: auto minmax(0, 1fr); }

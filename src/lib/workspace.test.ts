@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { drawing, iconName } from './file-icons';
 import { messages } from './i18n.svelte';
-import { columnsFor, fileMarks, fillColumns, fillGrid, matchFiles, moveTo, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
+import { columnsFor, fileMarks, fillColumns, fillGrid, inOrder, matchFiles, moveTo, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
 
 const info: Record<string, SortInfo> = {
   a: { name: 'orders', project: 1, branch: 'TASK-10', changes: 0, lastCommit: 30 },
@@ -32,7 +33,7 @@ describe('saved state', () => {
     const s = restore(null);
     expect(s.tabs.map((t) => t.name)).toEqual(['untitled']);
     expect(s.activeTab).toBe(s.tabs[0].id);
-    expect(s.settings).toEqual({ theme: 'dark', language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: 256, dockHeight: 280 });
+    expect(s.settings).toEqual({ theme: 'dark', codeTheme: 'ayu', language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: 256, dockHeight: 280 });
   });
 
   it('keeps valid data and repairs the rest', () => {
@@ -117,7 +118,22 @@ it('has the same placeholders in English and Spanish', () => {
   }
 });
 
+describe('sidebar order', () => {
+  it('keeps what was moved and adds the rest at the end', () => {
+    expect(inOrder(['a', 'b', 'c', 'd'], ['c', 'gone', 'a'], (x) => x)).toEqual(['c', 'a', 'b', 'd']);
+    expect(inOrder(['b', 'a'], [], (x) => x)).toEqual(['b', 'a']);
+  });
+});
+
 describe('files', () => {
+  it('has an icon for each kind of file', () => {
+    const names = { 'a/main.go': 'go', 'go.mod': 'go-mod', 'x.component.ts': 'angular', 'x.spec.ts': 'test-ts', 'x.d.ts': 'typescript-def', '.env.local': 'tune', 'Dockerfile.dev': 'docker', 'docker-compose.yml': 'docker', 'ci.yml': 'yaml', 'README.md': 'readme', constructor: 'file', unknown: 'file', 'a.zsh': 'console' };
+    for (const [path, icon] of Object.entries(names)) {
+      expect(iconName(path), path).toBe(icon);
+      expect(drawing(icon), icon).toBeTruthy();
+    }
+  });
+
   it('finds by name first, ignoring case and accents', () => {
     const files = ['src/user/list.ts', 'docs/usuario.md', 'src/list/Ñandú.ts', 'src/list.ts', 'README.md'];
     expect(matchFiles(files, 'LIST')).toEqual(['src/list.ts', 'src/user/list.ts', 'src/list/Ñandú.ts']);

@@ -1,4 +1,4 @@
-/** The part of the VS Code editor needed to compare and edit files, with the Ayu colors. */
+/** The part of the VS Code editor needed to compare and edit files, with the colors chosen in the settings. */
 import * as monaco from 'monaco-editor/editor/editor.api.js';
 import 'monaco-editor/basic-languages/monaco.contribution.js';
 import 'monaco-editor/features/bracketMatching/register.js';
@@ -16,7 +16,8 @@ import 'monaco-editor/features/wordOperations/register.js';
 // `features/suggest` only brings the inline suggestions, not the list.
 import 'monaco-editor/editor/contrib/suggest/browser/suggestController.js';
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
-import { token, type Mode } from './theme';
+import { CODE_THEMES, type Part } from './code-themes';
+import { token } from './theme';
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
@@ -30,10 +31,13 @@ export function languageOf(path: string): string | undefined {
   return monaco.languages.getLanguages().find((l) => l.filenames?.some((f) => f.toLowerCase() === name) || l.extensions?.some((e) => name.endsWith(e)))?.id;
 }
 
-export function applyTheme(mode: Mode) {
-  const c = (name: string) => token(name);
+/** Colors every editor. `id` is one of `CODE_THEMES`, or Ayu, which follows the app. */
+export function applyTheme(id: string) {
+  const theme = CODE_THEMES[id];
+  const mode = theme?.mode ?? document.documentElement.dataset.theme;
+  const c = (name: string) => theme?.colors[name as Part] ?? token(name);
   const rule = (scope: string, color: string, fontStyle?: string) => ({ token: scope, foreground: c(color).slice(1), fontStyle });
-  monaco.editor.defineTheme('ayu', {
+  monaco.editor.defineTheme('chosen', {
     base: mode === 'light' ? 'vs' : 'vs-dark',
     inherit: true,
     rules: [
@@ -60,10 +64,10 @@ export function applyTheme(mode: Mode) {
       'editorWidget.background': c('raised'),
       'editorWidget.border': c('line'),
       'editorSuggestWidget.selectedBackground': c('selection'),
-      'editorSuggestWidget.highlightForeground': c('accent-ink'),
-      'editorSuggestWidget.focusHighlightForeground': c('accent-ink'),
+      'editorSuggestWidget.highlightForeground': c(theme ? 'accent' : 'accent-ink'),
+      'editorSuggestWidget.focusHighlightForeground': c(theme ? 'accent' : 'accent-ink'),
       'editorCursor.foreground': c('accent'),
-      'editor.lineHighlightBackground': c('panel'),
+      'editor.lineHighlightBackground': c(theme ? 'raised' : 'panel'),
       'input.background': c('bg'),
       'focusBorder': c('accent'),
       'diffEditor.insertedLineBackground': c('added-bg'),
@@ -76,7 +80,7 @@ export function applyTheme(mode: Mode) {
       'scrollbar.shadow': '#00000000',
     },
   });
-  monaco.editor.setTheme('ayu');
+  monaco.editor.setTheme('chosen');
 }
 
 export { monaco };

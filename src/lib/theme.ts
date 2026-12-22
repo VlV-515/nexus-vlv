@@ -1,4 +1,4 @@
-/** Reads the Ayu tokens declared in `app.css`, so the editor and terminal share them. */
+/** Reads the Ayu tokens declared in `app.css`, so the code and terminal can share them. */
 export type Mode = 'dark' | 'light';
 
 export const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();

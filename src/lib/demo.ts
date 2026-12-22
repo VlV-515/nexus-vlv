@@ -1,6 +1,6 @@
 /** Fictional repositories for browser development and screenshots. Never part of a release build. */
 import type { Api } from './api';
-import type { Branch, Commit, FileChange, FileDiff, FileKind, FolderEntry, LogPage, Status } from './types';
+import type { Branch, Commit, FileChange, FileDiff, FileKind, FolderEntry, LoginItem, LogPage, Status } from './types';
 
 interface DemoRepo {
   name: string;
@@ -102,6 +102,7 @@ const SAMPLE: Record<string, string> = {
   'src/app/shared/price-list.service.ts': 'export class PriceListService {}\n',
   'node_modules/lib/index.js': 'module.exports = {};\n',
 };
+let login: LoginItem = 'off';
 const written: Record<string, string> = {};
 const hidden = (path: string) => /^(\.env|node_modules)/.test(path);
 const sample = (repo: string, path: string) => written[`${repo}/${path}`] ?? SAMPLE[path];
@@ -229,6 +230,8 @@ export const demo: Api = {
   reveal: async () => {},
   openUrl: async () => {},
   setMenuLanguage: async () => {},
+  loginItem: async () => login,
+  setLoginItem: async (on) => (login = on ? 'on' : 'off'),
   async openTerminal(id, repo, _cols, _rows, output) {
     const session = { repo: repo === null ? HOME : of(repo), output, busy: false };
     terminals.set(id, session);

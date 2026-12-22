@@ -3,6 +3,7 @@ mod discovery;
 mod error;
 mod files;
 mod git;
+mod login_item;
 mod menu;
 mod shell_env;
 mod store;
@@ -74,6 +75,8 @@ pub fn run() {
             commands::terminal_drawn,
             commands::terminals_busy,
             commands::terminals_close,
+            commands::login_item,
+            commands::set_login_item,
             menu::set_menu_language,
         ])
         .build(tauri::generate_context!())
