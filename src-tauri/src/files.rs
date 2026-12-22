@@ -27,7 +27,7 @@ pub struct FileText {
     pub text: String,
     pub binary: bool,
     pub large: bool,
-    /// Not UTF-8: saving it would change bytes nobody touched.
+    /// Not UTF-8 or with old Mac line endings: saving it would change bytes nobody touched.
     pub locked: bool,
     /// Identifies the content on disk, to notice changes made by others.
     pub stamp: String,
@@ -68,20 +68,35 @@ pub fn list(repo: &Path, folders: &[String]) -> Result<BTreeMap<String, Vec<Entr
         found.insert(folder.clone(), entries);
     }
     let full = |folder: &str, name: &str| if folder.is_empty() { name.to_string() } else { format!("{folder}/{name}") };
-    let input: Vec<u8> = found
-        .iter()
-        .flat_map(|(folder, entries)| entries.iter().flat_map(move |e| [full(folder, &e.name).into_bytes(), vec![0]].concat()))
-        .collect();
-    // Git answers with an error when nothing is ignored, so only its output matters.
-    // It also rejects the literal paths that every other command here uses.
-    let ignored = runner::read_with(repo, &["--no-literal-pathspecs", "check-ignore", "-z", "--stdin"], &input)?.text();
-    let ignored: HashSet<&str> = ignored.split('\0').collect();
+    let names = |folder: &str, entries: &[Entry]| entries.iter().map(|e| full(folder, &e.name)).collect::<Vec<_>>();
+    let all: Vec<String> = found.iter().flat_map(|(folder, entries)| names(folder, entries)).collect();
+    let ignored = match ignored(repo, &all)? {
+        Some(ignored) => ignored,
+        // Git refuses the whole list when one folder is a link or a submodule.
+        None => {
+            let mut some = HashSet::new();
+            for (folder, entries) in &found {
+                some.extend(ignored(repo, &names(folder, entries))?.unwrap_or_default());
+            }
+            some
+        }
+    };
     for (folder, entries) in &mut found {
         for entry in entries {
-            entry.ignored = ignored.contains(full(folder, &entry.name).as_str());
+            entry.ignored = ignored.contains(&full(folder, &entry.name));
         }
     }
     Ok(found)
+}
+
+/// Which paths Git ignores, or `None` when it rejects the list.
+fn ignored(repo: &Path, paths: &[String]) -> Result<Option<HashSet<String>>> {
+    let input: Vec<u8> = paths.iter().flat_map(|p| p.bytes().chain([0])).collect();
+    // It does not accept the literal paths that every other command here uses.
+    let output = runner::read_with(repo, &["--no-literal-pathspecs", "check-ignore", "-z", "--stdin"], &input)?;
+    // Finding nothing also counts as a failure, but says nothing.
+    let rejected = !output.ok && !output.stderr.trim().is_empty();
+    Ok((!rejected).then(|| output.text().split('\0').map(str::to_string).collect()))
 }
 
 /// Every file worth finding by name: tracked, new and loose ignored ones such as `.env`,
@@ -101,6 +116,11 @@ fn stamp(bytes: &[u8]) -> String {
     format!("{:x}-{:x}", bytes.len(), hasher.finish())
 }
 
+fn editable(bytes: &[u8]) -> bool {
+    let lonely = bytes.iter().enumerate().any(|(i, b)| *b == b'\r' && bytes.get(i + 1) != Some(&b'\n'));
+    !lonely && std::str::from_utf8(bytes).is_ok()
+}
+
 pub fn read(repo: &Path, path: &str) -> Result<FileText> {
     let file = resolve(repo, path)?;
     let meta = fs::metadata(&file)?;
@@ -115,7 +135,7 @@ pub fn read(repo: &Path, path: &str) -> Result<FileText> {
     if bytes.iter().take(8000).any(|b| *b == 0) {
         return Ok(FileText { binary: true, stamp, ..FileText::default() });
     }
-    let locked = std::str::from_utf8(&bytes).is_err();
+    let locked = !editable(&bytes);
     let text = String::from_utf8_lossy(&bytes);
     let text = text.strip_prefix(BOM).unwrap_or(&text).to_string();
     let formatter = formatter(repo, path).map(|f| f.name());
@@ -130,7 +150,7 @@ pub fn save(repo: &Path, path: &str, text: &str, expected: Option<&str>) -> Resu
     if expected.is_some_and(|s| s != stamp(&old)) {
         return Err(AppError::new("file_changed", path));
     }
-    let Ok(before) = std::str::from_utf8(&old) else { return Err(AppError::new("not_text", path)) };
+    let (true, Ok(before)) = (editable(&old), std::str::from_utf8(&old)) else { return Err(AppError::new("not_text", path)) };
     let (bom, before) = before.strip_prefix(BOM).map_or(("", before), |rest| (BOM, rest));
     let new = format!("{bom}{}", keep_line_endings(before, text));
     // Written in place: replacing the file would lose its links, attributes and bind mounts.
@@ -237,6 +257,10 @@ mod tests {
             s.write(path, "x");
         }
         let found = list(&s.repo, &["".into(), "src".into(), "build".into(), "gone".into(), "../".into()]).unwrap();
+        symlink("src", s.repo.join("linked")).unwrap();
+        let linked = list(&s.repo, &["".into(), "linked".into()]).unwrap();
+        assert!(linked[""].iter().any(|e| e.name == "build" && e.ignored));
+        assert_eq!(linked["linked"].len(), 2);
         let show = |folder: &str| {
             let mut names: Vec<_> = found[folder]
                 .iter()
@@ -299,6 +323,8 @@ mod tests {
         fs::write(s.repo.join("latin.txt"), b"a\xf1o").unwrap();
         assert!(read(&s.repo, "latin.txt").unwrap().locked);
         assert_eq!(save(&s.repo, "latin.txt", "x", None).unwrap_err().code, "not_text");
+        s.write("mac.txt", "one\rtwo\n");
+        assert!(read(&s.repo, "mac.txt").unwrap().locked);
         fs::write(s.repo.join("image"), b"\x89\0\0").unwrap();
         assert!(read(&s.repo, "image").unwrap().binary);
     }

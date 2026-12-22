@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { messages } from './i18n.svelte';
-import { columnsFor, fillColumns, fillGrid, moveTo, resizeFill, restore, sortRepos, type SortInfo } from './workspace';
+import { columnsFor, fileMarks, fillColumns, fillGrid, matchFiles, moveTo, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
 
 const info: Record<string, SortInfo> = {
   a: { name: 'orders', project: 1, branch: 'TASK-10', changes: 0, lastCommit: 30 },
@@ -115,4 +115,36 @@ it('has the same placeholders in English and Spanish', () => {
     expect(es, key).toBeTruthy();
     expect(holes(es), key).toEqual(holes(en));
   }
+});
+
+describe('files', () => {
+  it('finds by name first, ignoring case and accents', () => {
+    const files = ['src/user/list.ts', 'docs/usuario.md', 'src/list/Ñandú.ts', 'src/list.ts', 'README.md'];
+    expect(matchFiles(files, 'LIST')).toEqual(['src/list.ts', 'src/user/list.ts', 'src/list/Ñandú.ts']);
+    expect(matchFiles(files, 'nandu src')).toEqual(['src/list/Ñandú.ts']);
+    expect(matchFiles(files, ' ')).toEqual([]);
+    expect(matchFiles(files, 'e', 1)).toHaveLength(1);
+  });
+
+  it('draws only the content of open folders', () => {
+    const entry = (name: string, folder = false) => ({ name, folder, ignored: false });
+    const folders = { '': [entry('b10.ts'), entry('b9.ts'), entry('src', true), entry('app', true)], src: [entry('x.ts')], app: [entry('y.ts')] };
+    expect(treeRows(folders, new Set(['src'])).map((r) => `${r.depth}${r.path}`)).toEqual(['0app', '0src', '1src/x.ts', '0b9.ts', '0b10.ts']);
+  });
+
+  it('marks changed files and the folders around them', () => {
+    const change = { path: 'src/app/a.ts', from: null, kind: 'modified' as const };
+    const marks = fileMarks({ staged: [], changes: [change], conflicts: [] } as unknown as Parameters<typeof fileMarks>[0]);
+    expect(marks.files.get('src/app/a.ts')).toBe('modified');
+    expect([...marks.folders]).toEqual(['src', 'src/app']);
+  });
+
+  it('replaces only what formatting changed', () => {
+    for (const [from, to] of [['a  b', 'a b'], ['', 'x'], ['aaa', 'aa'], ['abc', 'axc'], ['x', '']]) {
+      const [start, end, text] = textChange(from, to)!;
+      expect(from.slice(0, start) + text + from.slice(end)).toBe(to);
+    }
+    expect(textChange('one\n  two\nthree', 'one\ntwo\nthree')).toEqual([4, 6, '']);
+    expect(textChange('a', 'a')).toBeNull();
+  });
 });

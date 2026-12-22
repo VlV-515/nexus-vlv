@@ -20,6 +20,7 @@ export function remoteActions({ status, busy }: RepoState) {
 export function commonItems(path: string): MenuItem[] {
   const { status, error } = app.repo(path);
   return [
+    { label: t('viewFiles'), run: () => app.openFiles(path), disabled: !!error },
     { label: t('refresh'), run: () => app.refresh(path) },
     { label: t('discardAll'), run: () => app.discard(path, status!.changes), disabled: !!error || !status?.changes.length, danger: true },
     { label: t('reveal'), run: () => api.reveal(path).catch((e) => app.fail(e, path)), divider: true },

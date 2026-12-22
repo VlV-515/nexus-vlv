@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowDown, ArrowUp, FileCode, X } from '@lucide/svelte';
+  import { ArrowDown, ArrowUp, FileCode, SquarePen, X } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import { api, asError } from '../lib/api';
   import { app, type OpenDiff } from '../lib/app.svelte';
@@ -84,6 +84,7 @@
   $effect(() => {
     if (!host) return;
     const { repo, source } = diff;
+    void app.saves;
     if (!file) {
       loading = false;
       note = t('sameContent');
@@ -112,6 +113,11 @@
   });
 
   const close = () => (app.diff = null);
+  /** Opens the file on disk at the lines on screen. */
+  function edit() {
+    const [lines] = editor?.getModifiedEditor().getVisibleRanges() ?? [];
+    app.openFiles(diff.repo, file.path, lines && Math.round((lines.startLineNumber + lines.endLineNumber) / 2));
+  }
   const step = (to: 'next' | 'previous') => editor?.goToDiff(to);
 </script>
 
@@ -124,6 +130,7 @@
         <span class="cut muted selectable">{app.name(diff.repo)}{#if file}{' / '}{file.from ? `${file.from} → ` : ''}{file.path}{/if}</span>
       </div>
       {#if counts}<span class="removed">−{counts.removed}</span><span class="added">+{counts.added}</span>{/if}
+      {#if file && !isCommit && file.kind !== 'deleted'}<button class="row" title={t('editFile')} onclick={edit}><SquarePen size={15} />{t('edit')}</button>{/if}
       <button class="icon" aria-label={t('previousChange')} title={t('previousChange')} onclick={() => step('previous')}><ArrowUp size={16} /></button>
       <button class="icon" aria-label={t('nextChange')} title={t('nextChange')} onclick={() => step('next')}><ArrowDown size={16} /></button>
       <button class="icon" aria-label={t('close')} title="{t('close')} (Esc)" onclick={close}><X size={17} /></button>

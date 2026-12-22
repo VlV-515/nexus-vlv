@@ -1,12 +1,20 @@
-/** The part of the VS Code editor needed to compare files, with the Ayu colors. */
+/** The part of the VS Code editor needed to compare and edit files, with the Ayu colors. */
 import * as monaco from 'monaco-editor/editor/editor.api.js';
 import 'monaco-editor/basic-languages/monaco.contribution.js';
+import 'monaco-editor/features/bracketMatching/register.js';
 import 'monaco-editor/features/clipboard/register.js';
 import 'monaco-editor/features/codeEditor/register.js';
 import 'monaco-editor/features/codicon/register.js';
+import 'monaco-editor/features/comment/register.js';
 import 'monaco-editor/features/diffEditor/register.js';
 import 'monaco-editor/features/find/register.js';
 import 'monaco-editor/features/folding/register.js';
+import 'monaco-editor/features/indentation/register.js';
+import 'monaco-editor/features/linesOperations/register.js';
+import 'monaco-editor/features/multicursor/register.js';
+import 'monaco-editor/features/wordOperations/register.js';
+// `features/suggest` only brings the inline suggestions, not the list.
+import 'monaco-editor/editor/contrib/suggest/browser/suggestController.js';
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 import { token, type Mode } from './theme';
 
@@ -51,6 +59,11 @@ export function applyTheme(mode: Mode) {
       'editor.selectionBackground': c('selection'),
       'editorWidget.background': c('raised'),
       'editorWidget.border': c('line'),
+      'editorSuggestWidget.selectedBackground': c('selection'),
+      'editorSuggestWidget.highlightForeground': c('accent-ink'),
+      'editorSuggestWidget.focusHighlightForeground': c('accent-ink'),
+      'editorCursor.foreground': c('accent'),
+      'editor.lineHighlightBackground': c('panel'),
       'input.background': c('bg'),
       'focusBorder': c('accent'),
       'diffEditor.insertedLineBackground': c('added-bg'),

@@ -24,7 +24,7 @@
     quit: () => app.quit(),
     'add-project': () => app.addProject(),
     'new-tab': () => app.addTab(),
-    'close-tab': () => app.closeTab(app.tab.id),
+    'close-tab': () => (app.files ? app.closeFiles() : app.closeTab(app.tab.id)),
     refresh: () => app.refreshAll(),
     terminal: () => app.toggleDock(),
     sidebar: () => app.toggleSidebar(),
@@ -67,7 +67,7 @@
     if (app.ready) app.scheduleSave(app.snapshot());
   });
   // Only the repositories on screen are watched; the rest refresh on focus.
-  const visible = $derived(app.tab.repos.join('\n'));
+  const visible = $derived([...new Set([...app.tab.repos, ...(app.files ? [app.files.repo] : [])])].join('\n'));
   $effect(() => {
     if (!app.ready) return;
     const repos = visible ? visible.split('\n') : [];
@@ -98,6 +98,11 @@
 {#if app.diff}
   {#await import('./components/DiffModal.svelte') then { default: DiffModal }}
     {#if app.diff}<DiffModal diff={app.diff} />{/if}
+  {/await}
+{/if}
+{#if app.files}
+  {#await import('./components/FilesModal.svelte') then { default: FilesModal }}
+    {#if app.files}<FilesModal files={app.files} />{/if}
   {/await}
 {/if}
 {#if app.branchPicker}<BranchPicker repo={app.branchPicker} />{/if}

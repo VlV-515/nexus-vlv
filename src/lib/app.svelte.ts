@@ -18,7 +18,25 @@ export interface Confirm {
   title: string;
   body: string[];
   action: string;
-  answer: (yes: boolean) => void;
+  /** Third way out that loses nothing. */
+  safe?: string;
+  answer: (choice: boolean | 'safe') => void;
+}
+
+export interface OpenFiles {
+  repo: string;
+  /** Selected file. */
+  path: string | null;
+  /** Line to show first. */
+  line?: number;
+}
+
+/** File with changes that are only in the editor. */
+export interface Unsaved {
+  path: string;
+  save: () => Promise<boolean>;
+  /** Waits for a save that is already running. */
+  settled: () => Promise<void>;
 }
 
 export interface OpenDiff {
@@ -53,6 +71,10 @@ class App {
   toasts = $state<Toast[]>([]);
   confirm = $state<Confirm | null>(null);
   diff = $state<OpenDiff | null>(null);
+  files = $state<OpenFiles | null>(null);
+  unsaved = $state.raw<Unsaved | null>(null);
+  /** Files saved from the editor, so that an open comparison is read again. */
+  saves = $state(0);
   dialog = $state<'settings' | 'about' | null>(null);
   branchPicker = $state<string | null>(null);
   renaming = $state<string | null>(null);
@@ -124,8 +146,9 @@ class App {
     }
   }
 
-  /** Asks about running terminals and saves. Returns whether to close. */
+  /** Asks about unsaved files and running terminals, and saves. Returns whether to close. */
   async prepareToClose(): Promise<boolean> {
+    if (!(await this.leaveFile())) return false;
     if (!(await this.#endTerminals(terminals.ids()))) return false;
     clearTimeout(this.#saveTimer);
     await this.#save(this.snapshot());
@@ -159,16 +182,21 @@ class App {
     this.notify(this.errorText(e, repo), 'error', e.detail);
   }
 
-  ask(title: string, body: string[], action: string): Promise<boolean> {
+  async ask(title: string, body: string[], action: string): Promise<boolean> {
+    return (await this.choose(title, body, action)) === true;
+  }
+
+  choose(title: string, body: string[], action: string, safe?: string): Promise<boolean | 'safe'> {
     this.confirm?.answer(false);
     return new Promise((done) => {
       this.confirm = {
         title,
         body,
         action,
-        answer: (yes) => {
+        safe,
+        answer: (choice) => {
           this.confirm = null;
-          done(yes);
+          done(choice);
         },
       };
     });
@@ -447,6 +475,31 @@ class App {
   openCommit(repo: string, commit: Commit, detail: CommitDetail, index: number) {
     const { parent, files, message } = $state.snapshot(detail);
     this.diff = { repo, title: `${commit.short} ${commit.subject}`, source: { type: 'commit', id: commit.id, parent }, files, index, message };
+  }
+
+  // ---- Files
+
+  openFiles(repo: string, path: string | null = null, line?: number) {
+    this.files = { repo, path, line };
+  }
+
+  async selectFile(path: string) {
+    if (!this.files || this.files.path === path || !(await this.leaveFile())) return;
+    this.files = { repo: this.files.repo, path };
+  }
+
+  async closeFiles() {
+    if (await this.leaveFile()) this.files = null;
+  }
+
+  /** Asks what to do with unsaved changes. Returns whether the file can be left. */
+  async leaveFile(): Promise<boolean> {
+    await this.unsaved?.settled();
+    const unsaved = this.unsaved;
+    if (!unsaved) return true;
+    const choice = await this.choose(t('unsavedTitle', { name: unsaved.path.split('/').pop()! }), [t('unsavedBody')], t('dontSave'), t('save'));
+    // The changes stay until the editor lets them go: closing can still be cancelled.
+    return choice === 'safe' ? unsaved.save() : choice;
   }
 
   // ---- Terminals

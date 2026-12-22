@@ -71,6 +71,23 @@ export interface FileDiff {
   new: DiffSide;
 }
 
+export interface FolderEntry {
+  name: string;
+  folder: boolean;
+  ignored: boolean;
+}
+
+export interface FileText {
+  text: string;
+  binary: boolean;
+  large: boolean;
+  /** Saving it would change bytes nobody touched. */
+  locked: boolean;
+  /** Identifies the content on disk. */
+  stamp: string;
+  formatter: string | null;
+}
+
 export interface Branch {
   name: string;
   remote: boolean;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, FolderGit2, FolderPlus, Info, Pencil, RefreshCw, Search, Settings } from '@lucide/svelte';
+  import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, FolderGit2, FolderPlus, FolderTree, Info, Pencil, RefreshCw, Search, Settings } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import type { Project } from '../lib/types';
@@ -71,6 +71,7 @@
                   {#if changes}<span class="dirty" title={t('pendingChanges', { n: changes })}><Pencil size={11} />{changes}</span>{/if}
                 </span>
               {/if}
+              {#if !state?.error}<button class="icon files" aria-label="{t('viewFiles')}: {repo.name}" title={t('viewFiles')} onclick={() => app.openFiles(repo.path)}><FolderTree size={15} /></button>{/if}
             </label>
           {/each}
         {/if}
@@ -102,6 +103,10 @@
   .repo:hover, .repo.open { background: var(--raised); }
   .repo:has(:checked):not(.open) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
   .repo input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; flex: none; }
+  /* Takes no room until it is needed, but can still be reached with the keyboard. */
+  .files { width: 0; height: 22px; margin-left: -9px; overflow: hidden; }
+  .repo:hover .files, .files:focus-visible { width: 24px; margin-left: 0; }
+  .files:hover:not(:disabled) { background: var(--line); }
   .line { display: block; line-height: 1.4; }
   .branch { font-size: 0.92em; }
   small { margin-left: 6px; color: var(--muted); font-size: 0.85em; }

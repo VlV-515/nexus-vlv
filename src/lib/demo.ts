@@ -1,6 +1,6 @@
 /** Fictional repositories for browser development and screenshots. Never part of a release build. */
 import type { Api } from './api';
-import type { Branch, Commit, FileChange, FileDiff, FileKind, LogPage, Status } from './types';
+import type { Branch, Commit, FileChange, FileDiff, FileKind, FolderEntry, LogPage, Status } from './types';
 
 interface DemoRepo {
   name: string;
@@ -88,6 +88,25 @@ func (s *Service) Rename(ctx context.Context, id int, name string) error {
 }
 `;
 
+const SAMPLE: Record<string, string> = {
+  '.env': 'PORT=8080\nDATABASE_URL=postgres://localhost/shop\n',
+  '.gitignore': '.env\nnode_modules/\n',
+  'README.md': '# Shop\n\nFictional repository for the demo.\n',
+  'cmd/server/main.go': 'package main\n\nfunc main() {\n\trun()\n}\n',
+  'internal/customer/price_list.go': NEW,
+  'internal/customer/service.go': NEW,
+  'internal/customer/service_test.go': 'package customer\n\nimport "testing"\n\nfunc TestCreate(t *testing.T) {}\n',
+  'internal/orders/orders.go': 'package orders\n',
+  'src/app/customer/customer.component.ts': "export class CustomerComponent {\n  title = 'Customers';\n}\n",
+  'src/app/customer/customer.component.html': '<h1>{{ title }}</h1>\n',
+  'src/app/shared/price-list.service.ts': 'export class PriceListService {}\n',
+  'node_modules/lib/index.js': 'module.exports = {};\n',
+};
+const written: Record<string, string> = {};
+const hidden = (path: string) => /^(\.env|node_modules)/.test(path);
+const sample = (repo: string, path: string) => written[`${repo}/${path}`] ?? SAMPLE[path];
+const stampOf = (text: string) => `${text.length}-${text}`;
+
 const of = (repo: string) => repos[repo];
 const move = (from: FileChange[], to: FileChange[], paths: string[]) => {
   for (const path of paths) {
@@ -149,6 +168,27 @@ export const demo: Api = {
     const side = (text: string, exists = true) => ({ exists, binary: false, large: false, text });
     return path.endsWith('price_list.go') ? { old: side('', false), new: side(NEW) } : { old: side(OLD), new: side(NEW) };
   },
+  async listFolders(_repo, folders) {
+    const list = (folder: string): FolderEntry[] => {
+      const inside = Object.keys(SAMPLE).filter((p) => !folder || p.startsWith(`${folder}/`)).map((p) => p.slice(folder ? folder.length + 1 : 0));
+      return [...new Set(inside.map((p) => p.split('/')[0]))].map((name) => ({ name, folder: inside.some((p) => p.startsWith(`${name}/`)), ignored: hidden(folder ? `${folder}/${name}` : name) }));
+    };
+    return Object.fromEntries(folders.map((f) => [f, list(f)]));
+  },
+  findFiles: async () => Object.keys(SAMPLE).filter((p) => !p.startsWith('node_modules')),
+  async readFile(repo, path) {
+    const text = sample(repo, path);
+    if (text === undefined) throw { code: 'missing_file', detail: path };
+    return { text, binary: false, large: false, locked: false, stamp: stampOf(text), formatter: path.endsWith('.go') ? 'gofmt' : null };
+  },
+  async saveFile(repo, path, text, expected) {
+    if (expected !== null && expected !== stampOf(sample(repo, path))) throw { code: 'file_changed', detail: path };
+    written[`${repo}/${path}`] = text;
+    if (![...of(repo).changes, ...of(repo).staged].some((f) => f.path === path)) of(repo).changes.push(file(path, 'modified'));
+    return stampOf(text);
+  },
+  formatFile: async (_repo, _path, text) => `${text.replace(/[ \t]+$/gm, '').trimEnd()}\n`,
+  openInCode: async () => {},
   stage: async (repo, paths) => move(of(repo).changes, of(repo).staged, paths),
   unstage: async (repo, paths) => move(of(repo).staged, of(repo).changes, paths),
   discard: async (repo, paths) => move(of(repo).changes, [], paths),

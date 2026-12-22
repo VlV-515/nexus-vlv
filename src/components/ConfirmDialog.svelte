@@ -15,6 +15,7 @@
       <!-- svelte-ignore a11y_autofocus -->
       <button autofocus onclick={() => confirm.answer(false)}>{t('cancel')}</button>
       <button class="danger" onclick={() => confirm.answer(true)}>{confirm.action}</button>
+      {#if confirm.safe}<button class="primary" onclick={() => confirm.answer('safe')}>{confirm.safe}</button>{/if}
     </div>
   </div>
 </Modal>

@@ -1,5 +1,5 @@
 /** Pure rules for tabs, card order and saved state. */
-import { LAYOUTS, SORTS, type CardLayout, type Layout, type SavedState, type Settings, type Sizes, type Sort, type Tab } from './types';
+import { LAYOUTS, SORTS, type CardLayout, type FileKind, type FolderEntry, type Layout, type SavedState, type Settings, type Sizes, type Sort, type Status, type Tab } from './types';
 
 /** Limits and starting size of the panels, in pixels. */
 export const SIDEBAR = { min: 180, max: 560, normal: 256 };
@@ -239,4 +239,61 @@ export function resizeFill(input: FillInput, heights: number[], index: number, x
     next.rows = list.map((h) => h / space);
   }
   return next;
+}
+
+/** Lowercase and without accents, to compare what people type. */
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Files whose path has every word typed, best names first. */
+export function matchFiles(files: string[], query: string, limit = 200): string[] {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const found: { path: string; rank: number }[] = [];
+  for (const path of files) {
+    const text = plain(path);
+    if (!words.every((w) => text.includes(w))) continue;
+    const name = text.slice(text.lastIndexOf('/') + 1);
+    const rank = name === words[0] ? 0 : name.startsWith(words[0]) ? 1 : words.every((w) => name.includes(w)) ? 2 : name.includes(words[0]) ? 3 : 4;
+    found.push({ path, rank });
+  }
+  return found
+    .sort((a, b) => a.rank - b.rank || a.path.length - b.path.length || a.path.localeCompare(b.path))
+    .slice(0, limit)
+    .map((f) => f.path);
+}
+
+export interface TreeRow extends FolderEntry {
+  path: string;
+  depth: number;
+}
+
+/** Visible rows of the tree: folders first, each open one followed by its content. */
+export function treeRows(folders: Record<string, FolderEntry[]>, open: ReadonlySet<string>, folder = '', depth = 0): TreeRow[] {
+  return (folders[folder] ?? [])
+    .toSorted((a, b) => Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+    .flatMap((entry) => {
+      const path = folder ? `${folder}/${entry.name}` : entry.name;
+      const row = { ...entry, path, depth };
+      return entry.folder && open.has(path) ? [row, ...treeRows(folders, open, path, depth + 1)] : [row];
+    });
+}
+
+/** Folders that contain a path, from the outside in. */
+export const parents = (path: string) => path.split('/').slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join('/'));
+
+/** How each changed file is marked, and the folders that hold any of them. */
+export function fileMarks(status?: Status): { files: Map<string, FileKind>; folders: Set<string> } {
+  const files = new Map([...(status?.staged ?? []), ...(status?.changes ?? []), ...(status?.conflicts ?? [])].map((f) => [f.path, f.kind]));
+  return { files, folders: new Set([...files.keys()].flatMap(parents)) };
+}
+
+/** The smallest replacement that turns one text into another: `[start, end, text]`. */
+export function textChange(from: string, to: string): [number, number, string] | null {
+  if (from === to) return null;
+  const least = Math.min(from.length, to.length);
+  let start = 0;
+  while (start < least && from[start] === to[start]) start++;
+  let tail = 0;
+  while (tail < least - start && from[from.length - 1 - tail] === to[to.length - 1 - tail]) tail++;
+  return [start, from.length - tail, to.slice(start, to.length - tail)];
 }

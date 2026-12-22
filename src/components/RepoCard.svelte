@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronRight, CloudUpload, GitBranch, GripVertical, RefreshCw, SquareTerminal, TriangleAlert } from '@lucide/svelte';
+  import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronRight, CloudUpload, FolderTree, GitBranch, GripVertical, RefreshCw, SquareTerminal, TriangleAlert } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import { commonItems, remoteActions } from '../lib/repo-menu';
@@ -46,6 +46,7 @@
     <span class="grow"></span>
     {#if status?.behind}<span class="count" title={t('toPull', { n: status.behind })}>{status.behind}↓</span>{/if}
     {#if status?.ahead}<span class="count" title={t('toPush', { n: status.ahead })}>{status.ahead}↑</span>{/if}
+    <button class="icon" disabled={!!repo.error} aria-label={t('viewFiles')} title={t('viewFiles')} onclick={() => app.openFiles(path)}><FolderTree size={16} /></button>
     <button class={['icon', { live: terminals.has(session) }]} aria-pressed={card.terminal} aria-label={t(card.terminal ? 'hideTerminal' : 'showTerminal')} title={t(card.terminal ? 'hideTerminal' : 'showTerminal')} onclick={() => { card.terminal = !card.terminal; if (card.terminal) card.collapsed = false; }}><SquareTerminal size={16} /></button>
     <button class="icon" aria-expanded={!card.collapsed} aria-label={t(card.collapsed ? 'expand' : 'collapse')} title={t(card.collapsed ? 'expand' : 'collapse')} onclick={() => (card.collapsed = !card.collapsed)}>{#if card.collapsed}<ChevronRight size={16} />{:else}<ChevronDown size={16} />{/if}</button>
     <Menu

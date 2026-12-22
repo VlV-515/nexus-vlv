@@ -1,7 +1,7 @@
 /** Calls to the Rust side. In a plain browser (`npm run dev`) sample data answers instead. */
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { AppError, Branch, CommitDetail, DiffSource, FileDiff, FoundRepo, LogPage, LogScope, SavedState, Status } from './types';
+import type { AppError, Branch, CommitDetail, DiffSource, FileDiff, FileText, FolderEntry, FoundRepo, LogPage, LogScope, SavedState, Status } from './types';
 
 export interface Api {
   loadState(): Promise<unknown>;
@@ -12,6 +12,15 @@ export interface Api {
   log(repo: string, scope: LogScope, skip: number, limit: number): Promise<LogPage>;
   commitDetail(repo: string, id: string): Promise<CommitDetail>;
   diff(repo: string, source: DiffSource, path: string, from: string | null): Promise<FileDiff>;
+  /** Content of several folders; `''` is the repository itself. */
+  listFolders(repo: string, folders: string[]): Promise<Record<string, FolderEntry[]>>;
+  findFiles(repo: string): Promise<string[]>;
+  readFile(repo: string, path: string): Promise<FileText>;
+  /** Fails with `file_changed` when the file is not the `expected` one. Returns the new stamp. */
+  saveFile(repo: string, path: string, text: string, expected: string | null): Promise<string>;
+  /** Returns the text formatted, without touching the file. */
+  formatFile(repo: string, path: string, text: string, range: [number, number] | null): Promise<string>;
+  openInCode(repo: string, path: string): Promise<void>;
   stage(repo: string, paths: string[]): Promise<void>;
   unstage(repo: string, paths: string[]): Promise<void>;
   discard(repo: string, paths: string[]): Promise<void>;
@@ -53,6 +62,12 @@ const native: Api = {
   log: (repo, scope, skip, limit) => invoke('repo_log', { repo, scope, skip, limit }),
   commitDetail: (repo, id) => invoke('commit_detail', { repo, id }),
   diff: (repo, source, path, from) => invoke('file_diff', { repo, source, path, from }),
+  listFolders: (repo, folders) => invoke('list_folders', { repo, folders }),
+  findFiles: (repo) => invoke('find_files', { repo }),
+  readFile: (repo, path) => invoke('read_file', { repo, path }),
+  saveFile: (repo, path, text, expected) => invoke('save_file', { repo, path, text, expected }),
+  formatFile: (repo, path, text, range) => invoke('format_file', { repo, path, text, range }),
+  openInCode: (repo, path) => invoke('open_in_code', { repo, path }),
   stage: (repo, paths) => invoke('stage', { repo, paths }),
   unstage: (repo, paths) => invoke('unstage', { repo, paths }),
   discard: (repo, paths) => invoke('discard', { repo, paths }),
