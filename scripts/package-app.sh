@@ -20,6 +20,9 @@ fi
 cd "$ROOT_DIR"
 [[ -d node_modules ]] || npm ci
 
+# Rust writes source paths into the binary; without this they include the user name.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/home --remap-path-prefix=$ROOT_DIR=/nexus-vlv"
+
 # Signing happens below, once, on the final copy.
 env -u APPLE_SIGNING_IDENTITY npm run tauri build -- --bundles app
 

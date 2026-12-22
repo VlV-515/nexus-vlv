@@ -24,18 +24,18 @@ It creates, for the processor of the Mac that builds it:
 
 ```text
 dist/Nexus vlv.app
-dist/Nexus-vlv-0.1.0-macos-arm64-unsigned.zip
-dist/Nexus-vlv-0.1.0-macos-arm64-unsigned.zip.sha256
+dist/Nexus-vlv-1.0.0-macos-arm64-unsigned.zip
+dist/Nexus-vlv-1.0.0-macos-arm64-unsigned.zip.sha256
 ```
 
 ## 3. Publish in GitHub
 
 ```sh
-git tag -a v0.1.0 -m "v0.1.0"
-git push origin main v0.1.0
-gh release create v0.1.0 dist/Nexus-vlv-0.1.0-macos-arm64-unsigned.zip* \
-  --title "Nexus vlv v0.1.0" \
-  --notes-file .github/release-notes/v0.1.0.md
+git tag -a v1.0.0 -m "v1.0.0"
+git push origin main v1.0.0
+gh release create v1.0.0 dist/Nexus-vlv-1.0.0-macos-arm64-unsigned.zip* \
+  --title "Nexus vlv v1.0.0" \
+  --notes-file .github/release-notes/v1.0.0.md
 ```
 
 ## 4. Mirror in SourceForge

@@ -10,13 +10,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/VlV-515/nexus-vlv">View source</a>
+  <a href="#get-nexus-vlv"><strong>Download</strong></a>
   ·
   <a href="https://github.com/VlV-515/nexus-vlv/releases">Releases</a>
   ·
   <a href="https://sourceforge.net/projects/nexus-vlv/">SourceForge</a>
   ·
-  <a href="#get-nexus-vlv">Get it</a>
+  <a href="https://github.com/VlV-515/nexus-vlv">View source</a>
   ·
   <a href="docs/usage.md">Usage guide</a>
 </p>
@@ -67,7 +67,7 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 
 The same folder with three small repositories, open and idle:
 
-| | Nexus vlv 0.1.0 | VS Code 1.151.1, no extensions |
+| | Nexus vlv 1.0.0 | VS Code 1.151.1, no extensions |
 | --- | --- | --- |
 | Memory, with all its processes | about 100 MB | about 900 MB |
 | CPU, share of one core | 0.2% | 1.1% |
@@ -91,9 +91,15 @@ The app is dark or light, or follows the system. Your code can have its own colo
 
 ### Download
 
-Release files are published in [GitHub Releases](https://github.com/VlV-515/nexus-vlv/releases) and mirrored in [SourceForge](https://sourceforge.net/projects/nexus-vlv/).
+For Macs with Apple silicon (M1 or later) and macOS 13 or later:
 
-Builds are ad-hoc signed and not notarized, so macOS may show a Gatekeeper warning on first launch.
+1. **[Download Nexus vlv 1.0.0](https://github.com/VlV-515/nexus-vlv/releases/download/v1.0.0/Nexus-vlv-1.0.0-macos-arm64-unsigned.zip)** and unzip it.
+2. Move `Nexus vlv.app` to **Applications**.
+3. Open it. The app is not notarized by Apple, so macOS blocks the first launch. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. On macOS 13 and 14 you can also right-click the app and choose **Open**.
+
+You also need Git, which comes with the Xcode Command Line Tools (`xcode-select --install`).
+
+Every version, with its notes and checksum, is in [GitHub Releases](https://github.com/VlV-515/nexus-vlv/releases), with a mirror in [SourceForge](https://sourceforge.net/projects/nexus-vlv/). On an Intel Mac, build it yourself.
 
 ### Build it yourself
 
