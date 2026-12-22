@@ -59,6 +59,22 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 
 ![Branch picker with local and remote branches](docs/images/branches.png)
 
+## How much it uses
+
+The same folder with three small repositories, open and idle:
+
+| | Nexus vlv 0.1.0 | VS Code 1.151.1, no extensions |
+| --- | --- | --- |
+| Memory, with all its processes | about 100 MB | about 900 MB |
+| CPU, share of one core | 0.02% | 1.1% |
+| Size on disk | 7 MB | 939 MB |
+
+In everyday use the gap depends on your extensions. In one real working session, VS Code with extensions and language servers used 5.5 GB; Nexus vlv, with 13 repositories listed and four on screen, used about 130 MB.
+
+It is not a contest between equals: VS Code is a full editor and Nexus vlv only does Git and terminals. What you run inside a terminal, and opening a diff, add to these numbers.
+
+<sub>Measured in December 2026 on an Apple M2 with 8 GB and macOS 27.0.1, as the physical footprint that Activity Monitor shows, adding every helper process.</sub>
+
 ## Ayu, dark and light
 
 Choose Ayu dark, Ayu light or follow the system. The interface starts in 🇺🇸 English and also speaks 🇲🇽 Español.
