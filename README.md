@@ -70,12 +70,14 @@ The same folder with three small repositories, open and idle:
 | | Nexus vlv 0.1.0 | VS Code 1.151.1, no extensions |
 | --- | --- | --- |
 | Memory, with all its processes | about 100 MB | about 900 MB |
-| CPU, share of one core | 0.02% | 1.1% |
+| CPU, share of one core | 0.2% | 1.1% |
 | Size on disk | 7 MB | 939 MB |
 
-In everyday use the gap depends on your extensions. In one real working session, VS Code with extensions and language servers used 5.5 GB; Nexus vlv, with 13 repositories listed and four on screen, used about 130 MB.
+In everyday use the gap depends on your extensions. In one real working session, VS Code with extensions and language servers used 5.6 GB and 6 to 10% of a core. Nexus vlv, at the same time and with four repositories on screen, used about 320 MB and less than 1%.
 
-It is not a contest between equals: VS Code is a full editor and Nexus vlv only does Git, terminals and small edits. What you run inside a terminal, and opening a diff or a file, add to these numbers.
+Nexus vlv starts lighter, at about 130 MB with those repositories. The first diff or file you open loads the editor, which stays in memory until you quit.
+
+It is not a contest between equals: VS Code is a full editor and Nexus vlv only does Git, terminals and small edits. What you run inside a terminal adds to these numbers.
 
 <sub>Measured in December 2026 on an Apple M2 with 8 GB and macOS 27.0.1, as the physical footprint that Activity Monitor shows, adding every helper process.</sub>
 
