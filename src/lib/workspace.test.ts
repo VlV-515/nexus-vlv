@@ -82,9 +82,16 @@ describe('cards that fill the window', () => {
     };
     expect(size(0, 1, 1, 100, 50)).toEqual({ rows: [450, 350], columns: [[606, 406], []], grown: false });
     expect(size(3, -1, -1, -100, -50)).toEqual({ rows: [350, 450], columns: [[], [406, 606]], grown: false });
-    expect(size(0, 1, 1, 9999, 9999)).toEqual({ rows: [660, 140], columns: [[760, 252], []], grown: false });
+    // The row below stops at a useful height and the grid grows instead.
+    expect(size(0, 1, 1, 9999, 300)).toEqual({ rows: [700, 280], columns: [[760, 252], []], grown: true });
+    expect(size(3, 0, -1, 0, -300)).toEqual({ rows: [280, 700], columns: [[], []], grown: true });
     // The outer edges of the window do not move.
     expect(size(0, -1, -1, 50, 50)).toEqual({ rows: [], columns: [[], []], grown: false });
+  });
+
+  it('never shows a row too low, even with sizes saved before', () => {
+    const sizes = { rows: [0.75, 0.25], columns: [], grown: false };
+    expect(fillGrid({ ...grid([card, card], 1), sizes }).rows).toBe('minmax(280px, 750fr) minmax(280px, 250fr)');
   });
 
   it('makes one row taller when the grid scrolls', () => {

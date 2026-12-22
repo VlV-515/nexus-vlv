@@ -45,7 +45,8 @@ its changes are the same in all of them.
   would be too low to be useful, the grid scrolls.
 - **Resize:** drag any edge or corner of a card, or use its menu. Double-click an
   edge to go back to equal sizes. In the layouts that fill the window the card
-  next to it gives or takes the space, so the outer edges stay where they are.
+  next to it gives or takes the space, so the outer edges stay where they are. No
+  card gets too low to be useful: past that point the whole panel scrolls.
 - **Sort:** custom, name, project, branch, most changes or most recent commit.
   Each tab remembers its own.
 

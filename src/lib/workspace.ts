@@ -129,8 +129,8 @@ export function fillColumns(layout: Exclude<Layout, 'free'>, count: number, widt
 
 /** Space between cards. */
 export const GAP = 12;
-/** Rows start with room to work, but can be made as low as `least`. */
-const ROW = { normal: 280, terminal: 440, least: 140, leastTerminal: 240 };
+/** Lowest rows that still leave room to work. When they do not fit, the grid scrolls. */
+const ROW = { normal: 280, terminal: 440 };
 /** Header and branch of a row with every card collapsed. */
 const CLOSED_ROW = 82;
 const LEAST_WIDTH = 240 + GAP;
@@ -158,8 +158,8 @@ function fillRows({ cards, columns, sizes, height }: FillInput) {
   const rows = groups.map((group, i) => {
     const open = group.some((c) => !c.collapsed);
     const terminal = group.some((c) => !c.collapsed && c.terminal);
-    const least = terminal ? ROW.leastTerminal : ROW.least;
-    const floor = !byHand ? (terminal ? ROW.terminal : ROW.normal) : sizes.grown ? Math.max(least, Math.round(share[i] * space)) : least;
+    const least = terminal ? ROW.terminal : ROW.normal;
+    const floor = byHand && sizes.grown ? Math.max(least, Math.round(share[i] * space)) : least;
     return { open, least, floor, share: share[i], widths: shares(sizes?.columns[i], group.length) };
   });
   return { rows, space, scrolls: total(rows.map((r) => (r.open ? r.floor : CLOSED_ROW))) > space };
@@ -203,7 +203,7 @@ function trade(list: number[], a: number, b: number, change: number, least: [num
 
 /**
  * Sizes after moving an edge of a card. The neighbor gives or takes the space, except at the
- * bottom of a grid that scrolls: there only the row changes.
+ * bottom of a grid that scrolls: there only the row changes. No row gets too low to be useful.
  * `heights` are the rows on screen; `x` and `y` are the edges, -1 left or top and 1 right or bottom.
  */
 export function resizeFill(input: FillInput, heights: number[], index: number, x: number, y: number, dx: number, dy: number): Sizes {
@@ -224,11 +224,19 @@ export function resizeFill(input: FillInput, heights: number[], index: number, x
     const list = rows.map((row, i) => (row.open ? heights[i] : row.share * space));
     const above = y < 0 ? rows.findLastIndex((row, i) => i < r && row.open) : r;
     const below = y < 0 ? r : rows.findIndex((row, i) => i > r && row.open);
-    if (y > 0 && scrolls) list[r] = Math.max(rows[r].least, list[r] + dy);
-    else if (above >= 0 && below >= 0) trade(list, above, below, dy, [rows[above].least, rows[below].least]);
-    else return next;
+    if (y > 0 && scrolls) {
+      list[r] = Math.max(rows[r].least, list[r] + dy);
+      next.grown = true;
+    } else if (above >= 0 && below >= 0) {
+      // One row grows as much as asked. The other gives what it can, and the grid scrolls for the rest.
+      const [grows, gives] = dy > 0 ? [above, below] : [below, above];
+      const change = Math.abs(dy);
+      const given = Math.min(change, Math.max(0, list[gives] - rows[gives].least));
+      list[grows] += change;
+      list[gives] -= given;
+      next.grown = scrolls || given < change;
+    } else return next;
     next.rows = list.map((h) => h / space);
-    next.grown = scrolls;
   }
   return next;
 }
