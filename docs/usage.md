@@ -10,6 +10,7 @@ The project menu (`…`) can scan the folder again, show linked worktrees, or
 remove the project from the list. Removing it never deletes files.
 
 Drag the right edge of the sidebar to resize it; double-click it to reset it.
+Hide or show it with `⌘B` or the button next to the tabs.
 
 Next to each repository, `↓` counts commits to pull, `↑` commits to push and the
 pencil files with changes. Git only knows about new commits on the remote after a
@@ -37,11 +38,13 @@ its changes are the same in all of them.
   - **Mosaic** picks the columns from the number of cards: four make a 2 by 2
     grid, nine a 3 by 3 one.
   - **One**, **two** or **three columns**, or fewer if they do not fit.
-  - **Free** lets you resize each card: drag the lower right corner, or use
-    **Wider** and **Narrower**.
+  - **Free** gives each card its own height, as tall as its content by default.
 
   All but Free fill the window and widen the last row to leave no hole. When cards
   would be too low to be useful, the grid scrolls.
+- **Resize:** drag any edge or corner of a card, or use its menu. Double-click an
+  edge to go back to equal sizes. In the layouts that fill the window the card
+  next to it gives or takes the space, so the outer edges stay where they are.
 - **Sort:** custom, name, project, branch, most changes or most recent commit.
   Each tab remembers its own.
 
@@ -123,6 +126,7 @@ repositories in the open tab).
 | Close tab | `⌘W` |
 | Next or previous tab | `⇧⌘]` / `⇧⌘[` |
 | Refresh | `⌘R` |
+| Show or hide the sidebar | `⌘B` |
 | Shared terminals | `⌘J` |
 | Commit | `⌘Enter` in the message |
 | Settings | `⌘,` |
