@@ -9,6 +9,9 @@ up to five levels below, including repositories ignored by their parent. It skip
 The project menu (`…`) can scan the folder again, show linked worktrees, or
 remove the project from the list. Removing it never deletes files.
 
+Drag a project by its name, or a repository inside its project, to change their
+order. **Move up** and **Move down**, in their menus, do the same.
+
 Drag the right edge of the sidebar to resize it; double-click it to reset it.
 Hide or show it with `⌘B` or the button next to the tabs.
 
@@ -144,8 +147,14 @@ belong to no card and are the same in every tab. `+` adds one in your home folde
 
 ## Settings
 
-Language, theme, text size and automatic fetch (off by default, and only for the
-repositories in the open tab).
+- **General:** language, and opening the app when the Mac starts (off by default).
+  macOS keeps that second one, and may ask you to allow it in **System Settings >
+  General > Login Items**. After replacing the app with a new build you may have to
+  turn it on again.
+- **Theme:** color of the app, text size and color of the code. The last one changes
+  the editor and the comparisons; Ayu, the default, follows the color of the app.
+- **Git:** automatic fetch (off by default, and only for the repositories in the open
+  tab).
 
 ## Shortcuts
 

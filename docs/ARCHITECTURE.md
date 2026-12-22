@@ -25,6 +25,7 @@ Svelte components ── lib/app.svelte.ts ── lib/api.ts
 | `terminal.rs` | Shells in pseudo-terminals: output, size, running commands and shutdown |
 | `shell_env.rs` | Reads the environment of the login shell once |
 | `store.rs` | Saves the state |
+| `login_item.rs` | Opens the app with the Mac, through `SMAppService`. macOS keeps the setting. |
 | `menu.rs` | Native menu in both languages |
 
 ## Interface: `src`
@@ -36,7 +37,9 @@ Svelte components ── lib/app.svelte.ts ── lib/api.ts
 | `lib/api.ts` | The only door to Rust |
 | `lib/demo.ts` | Fictional data for the browser. Not part of a release. |
 | `lib/i18n.svelte.ts` | Texts in English and Spanish |
-| `lib/{theme,monaco}.ts`, `app.css` | Ayu colors for the interface, the diff and the terminal |
+| `lib/theme.ts`, `app.css` | Ayu colors of the interface and the terminal |
+| `lib/{monaco,code-themes}.ts` | The editor, and the colors of the code |
+| `lib/file-icons.ts` | Which icon each file has. Only those listed there are packaged. |
 | `lib/terminals.svelte.ts` | Keeps terminals alive while their cards come and go |
 | `components/` | What is on screen |
 

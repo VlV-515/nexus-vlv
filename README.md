@@ -59,6 +59,8 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 | Browse files and make small edits | Creating, renaming and deleting files |
 | Run a terminal per repository | Windows and Linux |
 
+![Files of a repository, with one open in the editor](docs/images/files.png)
+
 ![Branch picker with local and remote branches](docs/images/branches.png)
 
 ## How much it uses
@@ -77,11 +79,11 @@ It is not a contest between equals: VS Code is a full editor and Nexus vlv only 
 
 <sub>Measured in December 2026 on an Apple M2 with 8 GB and macOS 27.0.1, as the physical footprint that Activity Monitor shows, adding every helper process.</sub>
 
-## Ayu, dark and light
+## Dark, light and your code theme
 
-Choose Ayu dark, Ayu light or follow the system. The interface starts in 🇺🇸 English and also speaks 🇲🇽 Español.
+The app is dark or light, or follows the system. Your code can have its own colors: Ayu by default, or Dracula, Shades of Purple, Tokyo Night, Catppuccin, One Dark, Monokai, Night Owl, Nord, GitHub and Solarized. The interface starts in 🇺🇸 English and also speaks 🇲🇽 Español.
 
-![The same workspace in Ayu light and Spanish](docs/images/light-spanish.png)
+![The same workspace in light and Spanish](docs/images/light-spanish.png)
 
 ## Get Nexus vlv
 
@@ -144,3 +146,5 @@ Ideas and bug reports are welcome in [GitHub Issues](https://github.com/VlV-515/
 ## License
 
 Copyright (c) 2026 VlV. Free and open source under the [MIT License](LICENSE).
+
+File icons come from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme), under its own [MIT License](docs/licenses/material-icon-theme.txt).
