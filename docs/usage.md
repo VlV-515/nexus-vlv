@@ -16,7 +16,8 @@ Next to each repository, `↓` counts commits to pull, `↑` commits to push and
 pencil files with changes. Git only knows about new commits on the remote after a
 fetch.
 
-Right-click a repository to act on it without opening its card: switch branch,
+Point at a repository and click its folder icon to see its files. Right-click it to
+act on it without opening its card: view its files, switch branch,
 fetch, pull, push, open a terminal there, refresh, discard, show it in Finder,
 copy its path, or add it to the tab.
 
@@ -98,6 +99,33 @@ Click a file to compare it, with the old version on the left. Files of a commit
 also show its message and the rest of its files. The arrows jump between changes and `Esc`
 closes the window. Binary files and files over 2 MB are not shown.
 
+**Edit** opens the file on disk at the same place, and the comparison is updated when
+you save. Commits do not have that button, because they never change.
+
+## Files
+
+The folder icon in a card shows the files of the repository as they are on your Mac.
+Files ignored by Git are dimmed, and changed ones have their letter. Search by any
+part of the name or folder; several words can go in any order.
+
+Click a file to edit it. It is meant for small changes: there is find and replace,
+several cursors, undo, and suggestions with words of the same file.
+
+- **Save** with `⌘S`. Nothing is saved on its own. A dot next to the name means there
+  are unsaved changes, and the app asks what to do with them before opening another
+  file, closing the window or quitting.
+- **If another program changes the file**, the app follows it when you have nothing
+  unsaved. Otherwise it tells you, and asks before overwriting.
+- **Format** (`⇧⌥F`) uses `gofmt` for Go, and for the web the Prettier installed in the
+  repository with its settings. In JavaScript, TypeScript, JSON and GraphQL it can
+  format just the selection. It only runs when you ask, the result is not on disk
+  until you save it, and `⌘Z` undoes it.
+- **Read only:** text that is not UTF-8.
+- **Not opened:** links that lead outside the repository, binary files and files over
+  2 MB.
+
+For anything bigger, the arrow icon opens the file in VS Code.
+
 ## Terminals
 
 Each repository has its own terminal in each tab. It opens your login shell in
@@ -125,12 +153,13 @@ repositories in the open tab).
 | --- | --- |
 | Add project | `⌘O` |
 | New tab | `⌘T` |
-| Close tab | `⌘W` |
+| Close the tab, or the files if they are open | `⌘W` |
 | Next or previous tab | `⇧⌘]` / `⇧⌘[` |
 | Refresh | `⌘R` |
 | Show or hide the sidebar | `⌘B` |
 | Shared terminals | `⌘J` |
 | Commit | `⌘Enter` in the message |
+| Save or format the open file | `⌘S` / `⇧⌥F` |
 | Settings | `⌘,` |
 
 ## Problems

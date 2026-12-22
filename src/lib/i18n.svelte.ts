@@ -130,7 +130,7 @@ export const messages = {
   viewFiles: ['View files', 'Ver archivos'],
   edit: ['Edit', 'Editar'],
   editFile: ['Edit the file on disk', 'Editar el archivo del disco'],
-  findFile: ['Find a file by name', 'Buscar archivo por nombre'],
+  findFile: ['Find a file', 'Buscar archivo'],
   fileTree: ['Files of {name}', 'Archivos de {name}'],
   noFiles: ['No file matches', 'Ningún archivo coincide'],
   pickFile: ['Choose a file to see it here.', 'Elige un archivo para verlo aquí.'],

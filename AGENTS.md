@@ -31,8 +31,10 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ## Scope
 
 - macOS 13 or later only.
-- Out of v0.1.0: stash, merge, rebase, actions over several repositories and
-  editing code. Ask before adding any of them.
+- Editing is for small changes to files that exist. No language servers, file tabs,
+  text search, or creating, renaming and deleting files.
+- Out of v0.1.0: stash, merge, rebase and actions over several repositories. Ask
+  before adding any of them, or before growing the editor.
 - Do not add company, ERP or workplace references. Examples, screenshots and tests
   use fictional repositories.
 

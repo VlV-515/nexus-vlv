@@ -8,7 +8,7 @@ WebView and calls Rust through commands.
 Svelte components ── lib/app.svelte.ts ── lib/api.ts
                                              │ commands      ▲ events
                                              ▼               │
-                       commands.rs ── git/ discovery store terminal watcher
+                       commands.rs ── git/ files discovery store terminal watcher
 ```
 
 ## Rust: `src-tauri/src`
@@ -19,6 +19,7 @@ Svelte components ── lib/app.svelte.ts ── lib/api.ts
 | `commands.rs` | Thin commands: validate, call a module, return |
 | `git/runner.rs` | Runs the system `git`, with time limits and one write at a time per repository |
 | `git/{status,log,diff,branch,actions}.rs` | Read and change repositories |
+| `files.rs` | Lists, reads, saves and formats the files of a repository |
 | `discovery.rs` | Finds repositories inside a project |
 | `watcher.rs` | Reports changes on disk for the repositories on screen |
 | `terminal.rs` | Shells in pseudo-terminals: output, size, running commands and shutdown |
@@ -64,7 +65,15 @@ falls behind, so a noisy command cannot fill the memory. Closing a terminal ends
 its whole process group.
 
 **Monaco loads on demand.** It is most of the interface's size, and it is only
-needed when a diff opens.
+needed when a diff or a file opens. Monaco's `features/suggest` does not include the
+list of suggestions, so `lib/monaco.ts` imports its controller directly.
+
+**Editing stays small.** The tree reads a folder when it is opened and draws only the
+rows on screen. A file is identified by its content: saving names the one it was
+opened with, and Rust refuses if the disk has another. The file is written in place,
+to keep its permissions and links, and paths are resolved first so that nothing
+outside the repository, or inside `.git`, is touched. What cannot be saved back byte
+by byte opens read only.
 
 ## Saved data
 

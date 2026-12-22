@@ -42,6 +42,7 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 - **It finds everything.** Nested repositories are listed even when their parent ignores them.
 - **Git at a glance.** Staged files, changes, commits waiting to be pushed and commits already on the remote, for every repository side by side.
 - **Real diffs.** Side by side, with syntax colors, for a file or a whole commit.
+- **Quick edits.** Open the files of any repository, change that one word and save. Go is formatted with `gofmt` and the web with the repository's own Prettier, only when you ask.
 - **A terminal in each card.** Start the API, the database and the client in one place, and leave them running while you change tabs. Need one outside any repository? Press `⌘J`.
 - **Small and private.** The app is about 7 MB. It uses the Git you already have, needs no account and sends no telemetry.
 
@@ -54,7 +55,8 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 | Stage, unstage, commit and discard | Stash, merge, rebase and conflict editing |
 | Fetch, pull, push and publish a branch | Pull requests and issue trackers |
 | Search, switch and create branches | Branch deletion and history graphs |
-| Show file and commit diffs | Editing code |
+| Show file and commit diffs | Language servers, debugging and refactoring |
+| Browse files and make small edits | Creating, renaming and deleting files |
 | Run a terminal per repository | Windows and Linux |
 
 ![Branch picker with local and remote branches](docs/images/branches.png)
@@ -71,7 +73,7 @@ The same folder with three small repositories, open and idle:
 
 In everyday use the gap depends on your extensions. In one real working session, VS Code with extensions and language servers used 5.5 GB; Nexus vlv, with 13 repositories listed and four on screen, used about 130 MB.
 
-It is not a contest between equals: VS Code is a full editor and Nexus vlv only does Git and terminals. What you run inside a terminal, and opening a diff, add to these numbers.
+It is not a contest between equals: VS Code is a full editor and Nexus vlv only does Git, terminals and small edits. What you run inside a terminal, and opening a diff or a file, add to these numbers.
 
 <sub>Measured in December 2026 on an Apple M2 with 8 GB and macOS 27.0.1, as the physical footprint that Activity Monitor shows, adding every helper process.</sub>
 
@@ -120,7 +122,7 @@ The interface reloads when you save, and the app restarts when you change Rust c
 1. Click **Add project** and choose a folder. Every Git repository inside it appears in the sidebar.
 2. Check the repositories your task needs.
 3. Double-click the tab to name it.
-4. Click a file to see its diff, a commit to unfold its files, or the branch to change it.
+4. Click a file to see its diff, a commit to unfold its files, or the branch to change it. The folder icon shows every file of the repository.
 
 The [usage guide](docs/usage.md) covers the rest, shortcuts included.
 
