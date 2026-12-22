@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { messages } from './i18n.svelte';
-import { columnsFor, fillColumns, fillGrid, moveTo, restore, sortRepos, type SortInfo } from './workspace';
+import { columnsFor, fillColumns, fillGrid, moveTo, resizeFill, restore, sortRepos, type SortInfo } from './workspace';
 
 const info: Record<string, SortInfo> = {
   a: { name: 'orders', project: 1, branch: 'TASK-10', changes: 0, lastCommit: 30 },
@@ -32,18 +32,18 @@ describe('saved state', () => {
     const s = restore(null);
     expect(s.tabs.map((t) => t.name)).toEqual(['untitled']);
     expect(s.activeTab).toBe(s.tabs[0].id);
-    expect(s.settings).toEqual({ theme: 'dark', language: 'en', fontSize: 13, autoFetch: 0, sidebarWidth: 256, dockHeight: 280 });
+    expect(s.settings).toEqual({ theme: 'dark', language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: 256, dockHeight: 280 });
   });
 
   it('keeps valid data and repairs the rest', () => {
     const s = restore({
       projects: [{ path: '/w/shop' }, {}],
-      tabs: [{ id: 't', name: 'TASK-1', repos: ['/r', '/r', 3], sort: 'bad', layout: 'bad', cards: { '/r': { span: 9, height: 300, terminal: true } } }],
+      tabs: [{ id: 't', name: 'TASK-1', repos: ['/r', '/r', 3], sort: 'bad', layout: 'bad', sizes: { rows: [1, -1], columns: [] }, cards: { '/r': { span: 9, height: 300, terminal: true } } }],
       activeTab: 'gone',
       settings: { language: 'es', fontSize: 99, autoFetch: 7, sidebarWidth: 20, dockHeight: 'x' },
     });
     expect(s.projects.map((p) => p.name)).toEqual(['shop']);
-    expect(s.tabs[0]).toMatchObject({ repos: ['/r'], sort: 'custom', layout: 'auto', cards: { '/r': { span: 3, height: 300, terminal: false } } });
+    expect(s.tabs[0]).toMatchObject({ repos: ['/r'], sort: 'custom', layout: 'auto', sizes: null, cards: { '/r': { span: 3, height: 300, terminal: false } } });
     expect(s.activeTab).toBe('t');
     expect(s.settings).toMatchObject({ language: 'es', fontSize: 18, autoFetch: 0, sidebarWidth: 180, dockHeight: 280 });
   });
@@ -62,12 +62,43 @@ describe('cards that fill the window', () => {
     expect([1400, 600, 300].map((w) => fillColumns('three', 1, w))).toEqual([3, 2, 1]);
   });
 
+  const card = { collapsed: false, terminal: false };
+  const shut = { ...card, collapsed: true };
+  const grid = (cards: (typeof card)[], columns: number, height = 812) => ({ cards, columns, sizes: null, width: 1000, height });
+
   it('leaves no holes', () => {
-    const card = { collapsed: false, terminal: false };
-    expect(fillGrid([card, card, card], 2)).toEqual({ rows: 'minmax(280px, 1fr) minmax(280px, 1fr)', spans: [3, 3, 6] });
-    expect(fillGrid(Array(5).fill(card), 3).spans).toEqual([2, 2, 2, 3, 3]);
-    const shut = { ...card, collapsed: true };
-    expect(fillGrid([shut, shut, { ...card, terminal: true }, shut], 2).rows).toBe('auto minmax(440px, 1fr)');
+    const three = fillGrid(grid([card, card, card], 2));
+    expect(three.cells.map((c) => c.column)).toEqual(['1 / 2', '2 / 3', '1 / 3']);
+    expect(three.rows).toBe('minmax(280px, 500fr) minmax(280px, 500fr)');
+    expect(fillGrid(grid(Array(5).fill(card), 3)).cells.map((c) => c.column)).toEqual(['1 / 2', '2 / 4', '4 / 5', '1 / 3', '3 / 5']);
+    expect(fillGrid(grid([shut, shut, { ...card, terminal: true }, shut], 2)).rows).toBe('auto minmax(440px, 500fr)');
+  });
+
+  it('resizes a card and its neighbors from any corner', () => {
+    const input = grid(Array(4).fill(card), 2);
+    const size = (index: number, x: number, y: number, dx: number, dy: number) => {
+      const { rows, columns, grown } = resizeFill(input, [400, 400], index, x, y, dx, dy);
+      return { rows: rows.map((r) => Math.round(r * 800)), columns: columns.map((c) => c.map((w) => Math.round(w * 1012))), grown };
+    };
+    expect(size(0, 1, 1, 100, 50)).toEqual({ rows: [450, 350], columns: [[606, 406], []], grown: false });
+    expect(size(3, -1, -1, -100, -50)).toEqual({ rows: [350, 450], columns: [[], [406, 606]], grown: false });
+    expect(size(0, 1, 1, 9999, 9999)).toEqual({ rows: [660, 140], columns: [[760, 252], []], grown: false });
+    // The outer edges of the window do not move.
+    expect(size(0, -1, -1, 50, 50)).toEqual({ rows: [], columns: [[], []], grown: false });
+  });
+
+  it('makes one row taller when the grid scrolls', () => {
+    const input = grid(Array(4).fill(card), 1);
+    expect(fillGrid(input).cells[3].edges.bottom).toBe(true);
+    const sizes = resizeFill(input, [280, 280, 280, 280], 1, 0, 1, 0, 120);
+    expect(fillGrid({ ...input, sizes }).rows.match(/\d+(?=px)/g)).toEqual(['280', '400', '280', '280']);
+    // With another number of rows the sizes no longer apply.
+    expect(fillGrid({ ...input, cards: [card], sizes }).rows).toBe('minmax(280px, 1000fr)');
+  });
+
+  it('skips the collapsed rows', () => {
+    const sizes = resizeFill(grid([card, shut, card], 1), [340, 82, 340], 0, 0, 1, 0, 40);
+    expect([sizes.rows[0] > sizes.rows[2], fillGrid(grid([card, shut, shut], 1)).cells[0].edges.bottom]).toEqual([true, false]);
   });
 });
 

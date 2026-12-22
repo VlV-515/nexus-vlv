@@ -113,6 +113,15 @@ export interface CardLayout {
   terminal: boolean;
 }
 
+/** Sizes set by hand in the layouts that fill the window, as shares of it. An empty list means equal parts. */
+export interface Sizes {
+  rows: number[];
+  /** Widths of the cards of each row. */
+  columns: number[][];
+  /** The rows add up to more than the window, so the grid scrolls. */
+  grown: boolean;
+}
+
 export interface Tab {
   id: string;
   name: string;
@@ -120,6 +129,7 @@ export interface Tab {
   repos: string[];
   sort: Sort;
   layout: Layout;
+  sizes: Sizes | null;
   cards: Record<string, CardLayout>;
 }
 
@@ -129,6 +139,8 @@ export interface Settings {
   fontSize: number;
   /** Minutes between automatic fetches; 0 turns it off. */
   autoFetch: number;
+  /** Whether the sidebar is on screen. */
+  sidebar: boolean;
   sidebarWidth: number;
   /** Height of the panel with the terminals that belong to no repository. */
   dockHeight: number;

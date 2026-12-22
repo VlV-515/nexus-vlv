@@ -1,18 +1,24 @@
 <script lang="ts">
   import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronRight, CloudUpload, GitBranch, GripVertical, RefreshCw, SquareTerminal, TriangleAlert } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
-  import { followPointer } from '../lib/drag';
   import { t } from '../lib/i18n.svelte';
   import { commonItems, remoteActions } from '../lib/repo-menu';
   import { terminals } from '../lib/terminals.svelte';
-  import { clamp } from '../lib/workspace';
   import CommitList from './CommitList.svelte';
   import FileList from './FileList.svelte';
   import Menu from './Menu.svelte';
+  import type { MenuItem } from './MenuList.svelte';
   import TerminalPanel from './TerminalPanel.svelte';
 
-  /** With `fill`, the grid decides the size of the card. */
-  let { path, columns, fill, onDrag }: { path: string; columns: number; fill: boolean; onDrag: (on: boolean) => void } = $props();
+  interface Props {
+    path: string;
+    /** The grid decides the size of the card. */
+    fill: boolean;
+    /** Menu entries that change its size. */
+    sizes: MenuItem[];
+    onDrag: (on: boolean) => void;
+  }
+  let { path, fill, sizes, onDrag }: Props = $props();
 
   const repo = $derived(app.repo(path));
   const card = $derived(app.card(path));
@@ -22,22 +28,7 @@
   const branch = $derived(status?.branch ?? (status?.head ? t('detached', { id: status.head.slice(0, 7) }) : t('noBranch')));
   const can = $derived(remoteActions(repo));
   const height = $derived(fill ? null : card.height);
-  const sizes = $derived([
-    { label: t('wider'), run: () => card.span++, disabled: card.span >= columns },
-    { label: t('narrower'), run: () => (card.span = Math.min(card.span, columns) - 1), disabled: Math.min(card.span, columns) <= 1 },
-    { label: t('fitContent'), run: () => (card.height = null), disabled: card.height === null },
-  ]);
   let article: HTMLElement;
-  let content = $state<HTMLElement>();
-
-  function resize(event: PointerEvent) {
-    const start = { width: article.offsetWidth, height: content!.offsetHeight };
-    const column = (start.width - (card.span - 1) * 12) / Math.min(card.span, columns);
-    followPointer(event, (dx, dy) => {
-      if (Math.abs(dy) > 4) card.height = Math.max(120, Math.round(start.height + dy));
-      card.span = clamp(Math.round((start.width + dx) / column), 1, columns);
-    });
-  }
 </script>
 
 <article class={{ fill: fill && !card.collapsed }} bind:this={article}>
@@ -63,7 +54,7 @@
         ...commonItems(path),
         { label: t('moveEarlier'), run: () => app.stepCard(path, -1), disabled: index === 0, divider: true },
         { label: t('moveLater'), run: () => app.stepCard(path, 1), disabled: index === app.order.length - 1 },
-        ...(fill ? [] : sizes),
+        ...sizes,
         { label: t('removeFromTab'), run: () => app.toggleRepo(path), divider: true },
       ]}
     />
@@ -80,7 +71,7 @@
   </div>
 
   {#if !card.collapsed}
-    <div class={['content', { fixed: fill || height !== null }]} bind:this={content} style:height={height === null ? null : `${height}px`}>
+    <div class={['content', { fixed: fill || height !== null }]} style:height={height === null ? null : `${height}px`}>
       <div class="lists">
         {#if repo.error}
           <p class="alert"><TriangleAlert size={15} />{app.errorText(repo.error, path)}</p>
@@ -107,13 +98,11 @@
       </div>
       {#if card.terminal}{#key session}<TerminalPanel id={session} {path} />{/key}{/if}
     </div>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    {#if !fill}<span class="corner" title={t('resizeCard')} onpointerdown={resize}></span>{/if}
   {/if}
 </article>
 
 <style>
-  article { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; container-type: inline-size; }
+  article { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
   .fill { display: flex; flex-direction: column; height: 100%; }
   .fill > .content { flex: 1; min-height: 0; }
   header { padding: 6px 6px 6px 5px; border-bottom: 1px solid var(--line); gap: 2px; }
@@ -132,10 +121,4 @@
   .clean { padding: 6px 12px 2px; }
   form { display: grid; gap: 6px; padding: 6px 10px; }
   textarea { resize: none; display: block; }
-  .corner { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; z-index: 2; touch-action: none; border-radius: 0 0 9px 0; background: linear-gradient(135deg, transparent 60%, var(--line) 60% 68%, transparent 68% 78%, var(--line) 78% 86%, transparent 86%); }
-  .corner:hover { filter: brightness(1.8); }
-  @container (min-width: 760px) {
-    .lists { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
-    .lists > div + div { border-left: 1px solid var(--line); min-height: 100%; }
-  }
 </style>

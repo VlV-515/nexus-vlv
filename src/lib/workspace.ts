@@ -1,15 +1,15 @@
 /** Pure rules for tabs, card order and saved state. */
-import { LAYOUTS, SORTS, type CardLayout, type Layout, type SavedState, type Settings, type Sort, type Tab } from './types';
+import { LAYOUTS, SORTS, type CardLayout, type Layout, type SavedState, type Settings, type Sizes, type Sort, type Tab } from './types';
 
 /** Limits and starting size of the panels, in pixels. */
 export const SIDEBAR = { min: 180, max: 560, normal: 256 };
 export const DOCK = { min: 120, max: 900, normal: 280 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'dark', language: 'en', fontSize: 13, autoFetch: 0, sidebarWidth: SIDEBAR.normal, dockHeight: DOCK.normal };
+export const DEFAULT_SETTINGS: Settings = { theme: 'dark', language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: SIDEBAR.normal, dockHeight: DOCK.normal };
 export const UNTITLED = 'untitled';
 
 export const newId = () => crypto.randomUUID();
-export const newTab = (): Tab => ({ id: newId(), name: UNTITLED, repos: [], sort: 'custom', layout: 'auto', cards: {} });
+export const newTab = (): Tab => ({ id: newId(), name: UNTITLED, repos: [], sort: 'custom', layout: 'auto', sizes: null, cards: {} });
 export const newCard = (): CardLayout => ({ span: 1, height: null, collapsed: false, terminal: false });
 
 export interface SortInfo {
@@ -70,6 +70,7 @@ export function restore(saved: unknown): SavedState {
       repos,
       sort: SORTS.includes(t?.sort) ? t.sort : 'custom',
       layout: LAYOUTS.includes(t?.layout) ? t.layout : 'auto',
+      sizes: restoreSizes(t?.sizes),
       cards: Object.fromEntries(
         repos.map((r) => {
           const c = t.cards?.[r];
@@ -100,40 +101,134 @@ export function restore(saved: unknown): SavedState {
       language: s.language === 'es' ? 'es' : 'en',
       fontSize: clamp(Number(s.fontSize) || 13, 11, 18),
       autoFetch: [5, 15, 30].includes(Number(s.autoFetch)) ? Number(s.autoFetch) : 0,
+      sidebar: s.sidebar !== false,
       sidebarWidth: clamp(Number(s.sidebarWidth) || SIDEBAR.normal, SIDEBAR.min, SIDEBAR.max),
       dockHeight: clamp(Number(s.dockHeight) || DOCK.normal, DOCK.min, DOCK.max),
     },
   };
 }
 
+function restoreSizes(saved: Partial<Sizes> | null | undefined): Sizes | null {
+  const shares = (v: unknown): v is number[] => Array.isArray(v) && v.every((n) => Number.isFinite(n) && n > 0);
+  if (!shares(saved?.rows) || !Array.isArray(saved.columns) || !saved.columns.every(shares)) return null;
+  return { rows: saved.rows, columns: saved.columns, grown: saved.grown === true };
+}
+
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** Columns that fit in a width, from 1 to 3. */
-export const columnsFor = (width: number) => clamp(Math.floor((width + 12) / 392), 1, 3);
+export const columnsFor = (width: number) => clamp(Math.floor((width + GAP) / 392), 1, 3);
 
 /** Columns for `count` cards in a layout that fills the window. */
 export function fillColumns(layout: Exclude<Layout, 'free'>, count: number, width: number): number {
   // Four cards look better as 2 by 2 than as three and a lonely one.
   if (layout === 'auto') return Math.min(columnsFor(width), count === 4 ? 2 : Math.max(1, count));
   // A chosen number of columns is kept while the cards can still be read.
-  return Math.min({ one: 1, two: 2, three: 3 }[layout], Math.max(1, Math.floor((width + 12) / 252)));
+  return Math.min({ one: 1, two: 2, three: 3 }[layout], Math.max(1, Math.floor((width + GAP) / LEAST_WIDTH)));
 }
 
-/** Tracks of a grid with 6 columns, which 1, 2 and 3 cards divide evenly. */
-export const TRACKS = 6;
+/** Space between cards. */
+export const GAP = 12;
+/** Rows start with room to work, but can be made as low as `least`. */
+const ROW = { normal: 280, terminal: 440, least: 140, leastTerminal: 240 };
+/** Header and branch of a row with every card collapsed. */
+const CLOSED_ROW = 82;
+const LEAST_WIDTH = 240 + GAP;
+
+export interface FillInput {
+  cards: Pick<CardLayout, 'collapsed' | 'terminal'>[];
+  columns: number;
+  sizes: Sizes | null;
+  /** Visible space for the grid. */
+  width: number;
+  height: number;
+}
+
+const total = (list: number[]) => list.reduce((a, b) => a + b, 0);
+const round = (n: number) => Math.round(n * 10_000) / 10_000;
+/** Saved shares that no longer match the cards are ignored. */
+const shares = (saved: number[] | undefined, count: number) => (saved?.length === count ? saved : Array<number>(count).fill(1 / count));
+
+function fillRows({ cards, columns, sizes, height }: FillInput) {
+  const groups: FillInput['cards'][] = [];
+  for (let i = 0; i < cards.length; i += columns) groups.push(cards.slice(i, i + columns));
+  const byHand = !!sizes && sizes.rows.length === groups.length;
+  const space = height - GAP * (groups.length - 1);
+  const share = shares(sizes?.rows, groups.length);
+  const rows = groups.map((group, i) => {
+    const open = group.some((c) => !c.collapsed);
+    const terminal = group.some((c) => !c.collapsed && c.terminal);
+    const least = terminal ? ROW.leastTerminal : ROW.least;
+    const floor = !byHand ? (terminal ? ROW.terminal : ROW.normal) : sizes.grown ? Math.max(least, Math.round(share[i] * space)) : least;
+    return { open, least, floor, share: share[i], widths: shares(sizes?.columns[i], group.length) };
+  });
+  return { rows, space, scrolls: total(rows.map((r) => (r.open ? r.floor : CLOSED_ROW))) > space };
+}
 
 /**
- * Splits the window in equal rows and widens the last ones so that no hole is left.
- * Rows never get so low that a card is useless: then the grid scrolls.
+ * Splits the window between the cards, widening the last row so that no hole is left.
+ * Each row has its own widths, so the tracks are the edges of every row together.
+ * When the rows do not fit, the grid scrolls.
  */
-export function fillGrid(cards: Pick<CardLayout, 'collapsed' | 'terminal'>[], columns: number): { rows: string; spans: number[] } {
-  const rows: string[] = [];
-  const spans: number[] = [];
-  for (let i = 0; i < cards.length; i += columns) {
-    const row = cards.slice(i, i + columns);
-    const open = row.filter((c) => !c.collapsed);
-    rows.push(open.length ? `minmax(${open.some((c) => c.terminal) ? 440 : 280}px, 1fr)` : 'auto');
-    spans.push(...row.map(() => TRACKS / row.length));
+export function fillGrid(input: FillInput) {
+  const { rows, scrolls } = fillRows(input);
+  const edges = rows.map(({ widths }) => widths.map((_, i) => round(total(widths.slice(0, i + 1)) / total(widths))));
+  const lines = [...new Set([0, ...edges.flat()])].sort((a, b) => a - b);
+  return {
+    columns: lines.slice(1).map((line, i) => `minmax(0, ${round((line - lines[i]) * 1000)}fr)`).join(' '),
+    rows: rows.map((r) => (r.open ? `minmax(${r.floor}px, ${round(r.share * 1000)}fr)` : 'auto')).join(' '),
+    cells: edges.flatMap((row, r) =>
+      row.map((end, c) => ({
+        column: `${lines.indexOf(row[c - 1] ?? 0) + 1} / ${lines.indexOf(end) + 1}`,
+        row: r + 1,
+        edges: {
+          left: c > 0,
+          right: c < row.length - 1,
+          top: rows[r].open && rows.slice(0, r).some((x) => x.open),
+          bottom: rows[r].open && (scrolls || rows.slice(r + 1).some((x) => x.open)),
+        },
+      })),
+    ),
+  };
+}
+
+/** Moves space from one neighbor to the other, leaving `least` to each. */
+function trade(list: number[], a: number, b: number, change: number, least: [number, number]) {
+  const [min, max] = [least[0] - list[a], list[b] - least[1]];
+  if (min > max) return;
+  const moved = clamp(change, min, max);
+  list[a] += moved;
+  list[b] -= moved;
+}
+
+/**
+ * Sizes after moving an edge of a card. The neighbor gives or takes the space, except at the
+ * bottom of a grid that scrolls: there only the row changes.
+ * `heights` are the rows on screen; `x` and `y` are the edges, -1 left or top and 1 right or bottom.
+ */
+export function resizeFill(input: FillInput, heights: number[], index: number, x: number, y: number, dx: number, dy: number): Sizes {
+  const { rows, space, scrolls } = fillRows(input);
+  const { sizes, columns, width } = input;
+  const r = Math.floor(index / columns);
+  const c = index % columns;
+  const next: Sizes = { rows: sizes?.rows ?? [], columns: rows.map((_, i) => sizes?.columns[i] ?? []), grown: !!sizes?.grown };
+
+  const beside = c + (x < 0 ? -1 : 0);
+  if (x && beside >= 0 && beside + 1 < rows[r].widths.length) {
+    const all = width + GAP;
+    const widths = rows[r].widths.map((w) => w * all);
+    trade(widths, beside, beside + 1, dx, [LEAST_WIDTH, LEAST_WIDTH]);
+    next.columns[r] = widths.map((w) => w / all);
   }
-  return { rows: rows.join(' '), spans };
+  if (y && rows[r].open) {
+    const list = rows.map((row, i) => (row.open ? heights[i] : row.share * space));
+    const above = y < 0 ? rows.findLastIndex((row, i) => i < r && row.open) : r;
+    const below = y < 0 ? r : rows.findIndex((row, i) => i > r && row.open);
+    if (y > 0 && scrolls) list[r] = Math.max(rows[r].least, list[r] + dy);
+    else if (above >= 0 && below >= 0) trade(list, above, below, dy, [rows[above].least, rows[below].least]);
+    else return next;
+    next.rows = list.map((h) => h / space);
+    next.grown = scrolls;
+  }
+  return next;
 }

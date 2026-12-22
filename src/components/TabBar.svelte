@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Plus, X } from '@lucide/svelte';
+  import { PanelLeft, Plus, X } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
 
@@ -11,7 +11,8 @@
   }
 </script>
 
-<div class="bar" data-tauri-drag-region>
+<div class={['bar', { alone: !app.settings.sidebar }]} data-tauri-drag-region>
+  <button class="icon side" aria-pressed={app.settings.sidebar} aria-label={t('toggleSidebar')} title="{t('toggleSidebar')} (⌘B)" onclick={() => app.toggleSidebar()}><PanelLeft size={16} /></button>
   <div class="tabs" role="tablist">
     {#each app.tabs as tab (tab.id)}
       {const active = $derived(tab.id === app.tab.id)}
@@ -50,6 +51,9 @@
 
 <style>
   .bar { display: flex; align-items: center; gap: 4px; height: 40px; background: var(--panel); border-bottom: 1px solid var(--line); padding-right: 40px; }
+  .side { margin-left: 6px; flex: none; }
+  /* Room for the window buttons, which the sidebar no longer holds. */
+  .alone { padding-left: 76px; }
   .tabs { display: flex; height: 100%; overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab { display: flex; align-items: center; flex: none; max-width: 240px; padding-right: 4px; color: var(--muted); border-right: 1px solid var(--line); border-bottom: 2px solid transparent; }

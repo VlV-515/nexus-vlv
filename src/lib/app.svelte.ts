@@ -477,6 +477,10 @@ class App {
     this.dock = true;
   }
 
+  toggleSidebar() {
+    this.settings.sidebar = !this.settings.sidebar;
+  }
+
   toggleDock() {
     if (!this.dock && !this.globals.length) this.addGlobal();
     else this.dock = !this.dock;

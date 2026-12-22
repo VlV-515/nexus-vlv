@@ -38,6 +38,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, spanish: bool) -> tauri::Result<Men
         .build()?;
     let view = SubmenuBuilder::new(app, t("View", "Ver"))
         .item(&item("refresh", t("Refresh", "Actualizar"), Some("Cmd+R"))?)
+        .item(&item("sidebar", t("Show or hide sidebar", "Mostrar u ocultar barra lateral"), Some("Cmd+B"))?)
         .item(&item("terminal", t("Terminal", "Terminal"), Some("Cmd+J"))?)
         .item(&item("next-tab", t("Next tab", "Pestaña siguiente"), Some("Cmd+Shift+]"))?)
         .item(&item("previous-tab", t("Previous tab", "Pestaña anterior"), Some("Cmd+Shift+["))?)

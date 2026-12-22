@@ -27,6 +27,7 @@
     'close-tab': () => app.closeTab(app.tab.id),
     refresh: () => app.refreshAll(),
     terminal: () => app.toggleDock(),
+    sidebar: () => app.toggleSidebar(),
     'next-tab': () => app.stepTab(1),
     'previous-tab': () => app.stepTab(-1),
   };
@@ -85,8 +86,8 @@
 
 <svelte:window onfocus={() => app.ready && app.refreshAll()} oncontextmenu={(e) => { if (!(e.target as Element).closest('.selectable, input, textarea, .monaco-editor, .terminal-host')) e.preventDefault(); }} />
 
-<div class="shell" style:grid-template-columns="min({app.settings.sidebarWidth}px, 50vw) minmax(0, 1fr)">
-  <Sidebar />
+<div class="shell" style:grid-template-columns={app.settings.sidebar ? `min(${app.settings.sidebarWidth}px, 50vw) minmax(0, 1fr)` : 'minmax(0, 1fr)'}>
+  {#if app.settings.sidebar}<Sidebar />{/if}
   <main>
     <TabBar />
     {#if app.ready}<RepoGrid />{/if}
