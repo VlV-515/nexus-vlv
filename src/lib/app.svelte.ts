@@ -2,7 +2,7 @@
 import { api, asError } from './api';
 import { language, messages, t, type Key } from './i18n.svelte';
 import { terminals } from './terminals.svelte';
-import type { AppError, CardLayout, Commit, CommitDetail, DiffSource, FileChange, FoundRepo, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
+import type { AppError, CardLayout, Commit, CommitDetail, DiffSource, FileChange, FoundRepo, Layout, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
 import { DEFAULT_SETTINGS, moveTo, newCard, newId, newTab, restore, sortRepos } from './workspace';
 
 const PAGE = 20;
@@ -274,6 +274,13 @@ class App {
 
   setSort(sort: Sort) {
     this.tab.sort = sort;
+  }
+
+  /** Always starts from the original sizes, also when the layout is the same. */
+  setLayout(layout: Layout) {
+    this.tab.layout = layout;
+    this.tab.sizes = null;
+    for (const card of Object.values(this.tab.cards)) Object.assign(card, { span: 1, height: null });
   }
 
   /** Dragging keeps what is on screen and makes it the custom order. */

@@ -32,7 +32,6 @@ export const messages = {
   layout: ['Layout', 'Acomodo'],
   'layout.auto': ['Mosaic: fills the window', 'Mosaico: llena la ventana'],
   'layout.one': ['One column', 'Una columna'],
-  'layout.two': ['Two columns', 'Dos columnas'],
   'layout.three': ['Three columns', 'Tres columnas'],
   'layout.free': ['Free: each card with its own height', 'Libre: cada tarjeta con su propio alto'],
   refreshAll: ['Refresh all', 'Actualizar todo'],

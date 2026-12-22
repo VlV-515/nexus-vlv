@@ -100,7 +100,7 @@ export const SORTS = ['custom', 'name', 'name-desc', 'project', 'branch', 'chang
 export type Sort = (typeof SORTS)[number];
 
 /** How cards fill the window: as a mosaic, in a fixed number of columns, or with sizes set by hand. */
-export const LAYOUTS = ['auto', 'one', 'two', 'three', 'free'] as const;
+export const LAYOUTS = ['auto', 'one', 'three', 'free'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
 /** `span` and `height` only apply to the free layout. */

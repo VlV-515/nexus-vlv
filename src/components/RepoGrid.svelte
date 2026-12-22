@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowDownUp, Columns2, Columns3, Layers, LayoutDashboard, LayoutGrid, RectangleHorizontal, RefreshCw, SquareTerminal } from '@lucide/svelte';
+  import { ArrowDownUp, Columns3, Layers, LayoutDashboard, LayoutGrid, RectangleHorizontal, RefreshCw, SquareTerminal } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { followPointer } from '../lib/drag';
   import { t } from '../lib/i18n.svelte';
@@ -20,7 +20,7 @@
   let dragged = $state<string | null>(null);
   let over = $state<string | null>(null);
   let refreshing = $state(false);
-  const ICONS: Record<Layout, typeof LayoutGrid> = { auto: LayoutGrid, one: RectangleHorizontal, two: Columns2, three: Columns3, free: LayoutDashboard };
+  const ICONS: Record<Layout, typeof LayoutGrid> = { auto: LayoutGrid, one: RectangleHorizontal, three: Columns3, free: LayoutDashboard };
   const layout = $derived(app.tab.layout);
   const cards = $derived(app.order.map(app.card));
   const columns = $derived(layout === 'free' ? columnsFor(width) : fillColumns(layout, cards.length, width));
@@ -124,7 +124,7 @@
     <div class="layouts row" role="group" aria-label={t('layout')}>
       {#each LAYOUTS as name (name)}
         {const Icon = ICONS[name]}
-        <button class={['icon', { on: layout === name }]} aria-pressed={layout === name} aria-label={t(`layout.${name}`)} title={t(`layout.${name}`)} onclick={() => (app.tab.layout = name)}><Icon size={15} /></button>
+        <button class={['icon', { on: layout === name }]} aria-pressed={layout === name} aria-label={t(`layout.${name}`)} title={t(`layout.${name}`)} onclick={() => app.setLayout(name)}><Icon size={15} /></button>
       {/each}
     </div>
     <button class={['row', 'muted', { on: app.dock }]} aria-pressed={app.dock} title="{t('globalNote')} (⌘J)" onclick={() => app.toggleDock()}><SquareTerminal size={14} /><span class="text">{t('terminal')}</span></button>

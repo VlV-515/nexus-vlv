@@ -124,7 +124,7 @@ export function fillColumns(layout: Exclude<Layout, 'free'>, count: number, widt
   // Four cards look better as 2 by 2 than as three and a lonely one.
   if (layout === 'auto') return Math.min(columnsFor(width), count === 4 ? 2 : Math.max(1, count));
   // A chosen number of columns is kept while the cards can still be read.
-  return Math.min({ one: 1, two: 2, three: 3 }[layout], Math.max(1, Math.floor((width + GAP) / LEAST_WIDTH)));
+  return Math.min({ one: 1, three: 3 }[layout], Math.max(1, Math.floor((width + GAP) / LEAST_WIDTH)));
 }
 
 /** Space between cards. */

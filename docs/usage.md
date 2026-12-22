@@ -34,10 +34,11 @@ its changes are the same in all of them.
 - **Move:** drag the dotted handle, or use **Move earlier** and **Move later** in
   the card menu. Moving a card switches the order to Custom.
 - **Layout:** the icons at the top choose how cards use the window. Each tab
-  remembers its own.
+  remembers its own. Clicking an icon, even the current one, discards the sizes set
+  by hand.
   - **Mosaic** picks the columns from the number of cards: four make a 2 by 2
     grid, nine a 3 by 3 one.
-  - **One**, **two** or **three columns**, or fewer if they do not fit.
+  - **One** or **three columns**, or fewer if they do not fit.
   - **Free** gives each card its own height, as tall as its content by default.
 
   All but Free fill the window and widen the last row to leave no hole. When cards
