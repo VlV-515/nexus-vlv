@@ -1,6 +1,7 @@
 mod commands;
 mod discovery;
 mod error;
+mod files;
 mod git;
 mod menu;
 mod shell_env;
@@ -47,6 +48,12 @@ pub fn run() {
             commands::repo_log,
             commands::commit_detail,
             commands::file_diff,
+            commands::list_folders,
+            commands::find_files,
+            commands::read_file,
+            commands::save_file,
+            commands::format_file,
+            commands::open_in_code,
             commands::stage,
             commands::unstage,
             commands::discard,

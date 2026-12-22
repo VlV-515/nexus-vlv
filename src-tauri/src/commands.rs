@@ -2,11 +2,13 @@
 
 use crate::discovery::{self, FoundRepo};
 use crate::error::{AppError, Result};
+use crate::files;
 use crate::git::{actions, branch, diff, log, status};
 use crate::store::Store;
 use crate::terminal::Terminals;
 use crate::watcher::RepoWatcher;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -65,6 +67,36 @@ pub async fn commit_detail(repo: PathBuf, id: String) -> Result<log::CommitDetai
 #[tauri::command]
 pub async fn file_diff(repo: PathBuf, source: diff::Source, path: String, from: Option<String>) -> Result<diff::Diff> {
     in_repo(repo, move |r| diff::load(r, &source, &path, from.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn list_folders(repo: PathBuf, folders: Vec<String>) -> Result<BTreeMap<String, Vec<files::Entry>>> {
+    in_repo(repo, move |r| files::list(r, &folders)).await
+}
+
+#[tauri::command]
+pub async fn find_files(repo: PathBuf) -> Result<Vec<String>> {
+    in_repo(repo, files::find).await
+}
+
+#[tauri::command]
+pub async fn read_file(repo: PathBuf, path: String) -> Result<files::FileText> {
+    in_repo(repo, move |r| files::read(r, &path)).await
+}
+
+#[tauri::command]
+pub async fn save_file(repo: PathBuf, path: String, text: String, expected: Option<String>) -> Result<String> {
+    in_repo(repo, move |r| files::save(r, &path, &text, expected.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn format_file(repo: PathBuf, path: String, text: String, range: Option<(usize, usize)>) -> Result<String> {
+    in_repo(repo, move |r| files::format(r, &path, &text, range)).await
+}
+
+#[tauri::command]
+pub async fn open_in_code(repo: PathBuf, path: String) -> Result<()> {
+    in_repo(repo, move |r| files::open_in_code(r, &path)).await
 }
 
 #[tauri::command]

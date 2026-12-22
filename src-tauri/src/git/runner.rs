@@ -30,6 +30,11 @@ pub fn read(repo: &Path, args: &[&str]) -> Result<Output> {
     exec(repo, args, None, true, READ_TIMEOUT)
 }
 
+/// Read-only command that takes its input from `stdin`.
+pub fn read_with(repo: &Path, args: &[&str], stdin: &[u8]) -> Result<Output> {
+    exec(repo, args, Some(stdin), true, READ_TIMEOUT)
+}
+
 /// Read-only command that must succeed.
 pub fn read_ok(repo: &Path, args: &[&str]) -> Result<Output> {
     check(read(repo, args)?)
@@ -69,17 +74,22 @@ fn exec(repo: &Path, args: &[&str], stdin: Option<&[u8]>, read_only: bool, timeo
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_EDITOR", "true")
         .env("GIT_MERGE_AUTOEDIT", "no")
-        .env("GIT_PAGER", "cat")
-        .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .env("GIT_PAGER", "cat");
     if read_only {
         command.env("GIT_OPTIONAL_LOCKS", "0");
     }
-    let mut child = command.spawn().map_err(|e| {
-        let code = if !repo.is_dir() { "missing_folder" } else { "git_missing" };
-        AppError::new(code, e.to_string())
-    })?;
+    finish(&mut command, stdin, timeout).map_err(|e| match e.code {
+        "start" if !repo.is_dir() => AppError::new("missing_folder", e.detail),
+        "start" => AppError::new("git_missing", e.detail),
+        "timeout" => AppError::new("timeout", args.first().copied().unwrap_or_default()),
+        _ => e,
+    })
+}
+
+/// Runs a command until it ends or its time is over, and collects what it prints.
+pub fn finish(command: &mut Command, stdin: Option<&[u8]>, timeout: Duration) -> Result<Output> {
+    command.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = command.spawn().map_err(|e| AppError::new("start", e.to_string()))?;
 
     let mut out = child.stdout.take().unwrap();
     let mut err = child.stderr.take().unwrap();
@@ -113,7 +123,7 @@ fn exec(repo: &Path, args: &[&str], stdin: Option<&[u8]>, read_only: bool, timeo
         if started.elapsed() > timeout {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(AppError::new("timeout", args.first().copied().unwrap_or_default()));
+            return Err(AppError::new("timeout", "timeout"));
         }
         std::thread::sleep(pause);
         pause = (pause * 2).min(Duration::from_millis(20));
