@@ -39,11 +39,13 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 
 - **A tab per task.** Name it after the ticket. Your tabs, their repositories and their layout come back when you reopen the app.
 - **Mix projects freely.** Put a back-end service next to a front-end that lives in another folder.
+- **All at once.** Switch or create a branch in every repository of the tab, or fetch, pull and push them together. Before a branch changes or anything is pushed, you see what each repository would do.
+- **Know what is what.** Each project has its own color, and worktrees say which repository they come from.
 - **It finds everything.** Nested repositories are listed even when their parent ignores them.
-- **Git at a glance.** Staged files, changes, commits waiting to be pushed and commits already on the remote, for every repository side by side.
+- **Git at a glance.** Staged files, changes, commits waiting to be pushed and commits already on the remote, for every repository side by side. Files can be a list or a tree.
 - **Real diffs.** Side by side, with syntax colors, for a file or a whole commit.
 - **Quick edits.** Open the files of any repository, change that one word and save. Go is formatted with `gofmt` and the web with the repository's own Prettier, only when you ask.
-- **A terminal in each card.** Start the API, the database and the client in one place, and leave them running while you change tabs. Need one outside any repository? Press `⌘J`.
+- **A terminal in each card.** Start the API, the database and the client in one place, and leave them running while you change tabs. Need one outside any repository? Press `⌘J`. `⌃⌘J` opens the one in the card you are using.
 - **Small and private.** The app is about 7 MB. It uses the Git you already have, needs no account and sends no telemetry.
 
 ![Side-by-side diff of a Go file](docs/images/diff.png)
@@ -54,12 +56,14 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 | --- | --- |
 | Stage, unstage, commit and discard | Stash, merge, rebase and conflict editing |
 | Fetch, pull, push and publish a branch | Pull requests and issue trackers |
-| Search, switch and create branches | Branch deletion and history graphs |
+| Search, switch and create branches, in one repository or in all | Branch deletion and history graphs |
 | Show file and commit diffs | Language servers, debugging and refactoring |
 | Browse files and make small edits | Creating, renaming and deleting files |
 | Run a terminal per repository | Windows and Linux |
 
 ![Files of a repository, with one open in the editor](docs/images/files.png)
+
+![Creating the same branch in three repositories, with what each one would do](docs/images/batch.png)
 
 ![Branch picker with local and remote branches](docs/images/branches.png)
 
@@ -93,7 +97,7 @@ The app is dark or light, or follows the system. Your code can have its own colo
 
 For Macs with Apple silicon (M1 or later) and macOS 13 or later:
 
-1. **[Download Nexus vlv 1.0.0](https://github.com/VlV-515/nexus-vlv/releases/download/v1.0.0/Nexus-vlv-1.0.0-macos-arm64-unsigned.zip)** and unzip it.
+1. **[Download Nexus vlv 1.1.0](https://github.com/VlV-515/nexus-vlv/releases/download/v1.1.0/Nexus-vlv-1.1.0-macos-arm64-unsigned.zip)** and unzip it.
 2. Move `Nexus vlv.app` to **Applications**.
 3. Open it. The app is not notarized by Apple, so macOS blocks the first launch. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. On macOS 13 and 14 you can also right-click the app and choose **Open**.
 
@@ -129,10 +133,11 @@ The interface reloads when you save, and the app restarts when you change Rust c
 
 ## First steps
 
-1. Click **Add project** and choose a folder. Every Git repository inside it appears in the sidebar.
+1. Click **Add project**, the folder icon next to the search, and choose a folder. Every Git repository inside it appears in the sidebar.
 2. Check the repositories your task needs.
 3. Double-click the tab to name it.
 4. Click a file to see its diff, a commit to unfold its files, or the branch to change it. The folder icon shows every file of the repository.
+5. With several repositories checked, the buttons next to **Sort by** act on all of them.
 
 The [usage guide](docs/usage.md) covers the rest, shortcuts included.
 
