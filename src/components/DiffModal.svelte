@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowDown, ArrowUp, SquarePen, X } from '@lucide/svelte';
+  import { ArrowDown, ArrowUp, FolderTree, X } from '@lucide/svelte';
   import { tick, untrack } from 'svelte';
   import { api, asError } from '../lib/api';
   import { app, type OpenDiff } from '../lib/app.svelte';
@@ -121,10 +121,10 @@
   });
 
   const close = () => (app.diff = null);
-  /** Opens the file on disk at the lines on screen. */
-  function edit() {
-    const [lines] = editor?.getModifiedEditor().getVisibleRanges() ?? [];
-    app.openFiles(diff.repo, file.path, lines && Math.round((lines.startLineNumber + lines.endLineNumber) / 2));
+  /** Opens a file on disk in the tree, at the lines on screen when it is the one being compared. */
+  function openInFiles(path: string) {
+    const [lines] = (path === file.path && editor?.getModifiedEditor().getVisibleRanges()) || [];
+    app.openFiles(diff.repo, path, lines && Math.round((lines.startLineNumber + lines.endLineNumber) / 2));
   }
   const step = (to: 'next' | 'previous') => editor?.goToDiff(to);
 </script>
@@ -138,7 +138,7 @@
         <span class="cut muted selectable">{app.name(diff.repo)}{#if file}{' / '}{file.from ? `${file.from} → ` : ''}{file.path}{/if}</span>
       </div>
       {#if counts}<span class="removed">−{counts.removed}</span><span class="added">+{counts.added}</span>{/if}
-      {#if file && !isCommit && file.kind !== 'deleted'}<button class="row" title={t('editFile')} onclick={edit}><SquarePen size={15} />{t('edit')}</button>{/if}
+      {#if file && file.kind !== 'deleted'}<button class="row" title={t('openInFilesNote')} onclick={() => openInFiles(file.path)}><FolderTree size={15} />{t('openInFiles')}</button>{/if}
       <button class="icon" aria-label={t('previousChange')} title={t('previousChange')} onclick={() => step('previous')}><ArrowUp size={16} /></button>
       <button class="icon" aria-label={t('nextChange')} title={t('nextChange')} onclick={() => step('next')}><ArrowDown size={16} /></button>
       <button class="icon" aria-label={t('close')} title="{t('close')} (Esc)" onclick={close}><X size={17} /></button>
@@ -149,9 +149,12 @@
           {#if diff.message}<p class="message selectable">{diff.message}</p>{/if}
           <p class="muted total">{t('files', { n: diff.files.length })}</p>
           {#each diff.files as f, i (f.path)}
-            <button class={{ active: i === diff.index }} aria-current={i === diff.index} title={f.path} onclick={() => (diff.index = i)}>
+            <div class={['entry', { active: i === diff.index }]}>
+            <button class="pick" aria-current={i === diff.index} title={f.path} onclick={() => (diff.index = i)}>
               <FileIcon path={f.path} /><span class="cut">{f.path.split('/').pop()}</span><span class="cut muted folder">{f.path.split('/').slice(0, -1).join('/')}</span>
             </button>
+            {#if f.kind !== 'deleted'}<button class="icon go" aria-label="{t('openInFiles')}: {f.path}" title={t('openInFilesNote')} onclick={() => openInFiles(f.path)}><FolderTree size={14} /></button>{/if}
+            </div>
           {/each}
         </nav>
       {/if}
@@ -173,7 +176,11 @@
   .body { display: grid; grid-template-columns: minmax(0, 1fr); }
   .body.listed { grid-template-columns: 230px minmax(0, 1fr); }
   nav { overflow: auto; border-right: 1px solid var(--line); background: var(--panel); padding: 8px 0; }
-  nav button { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: 7px; width: 100%; text-align: left; border-radius: 0; padding: 4px 12px; line-height: 1.35; }
+  .entry { position: relative; }
+  .entry:hover { background: var(--raised); }
+  .go { position: absolute; right: 6px; top: 50%; translate: 0 -50%; opacity: 0; background: var(--raised); }
+  .entry:hover .go, .go:focus-visible { opacity: 1; }
+  nav .pick { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: 7px; width: 100%; text-align: left; border-radius: 0; padding: 4px 12px; line-height: 1.35; }
   nav .active { background: var(--raised); box-shadow: inset 2px 0 var(--accent); }
   .folder { font-size: 0.9em; grid-column: 2; }
   .message { padding: 2px 12px 10px; white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); margin-bottom: 8px; max-height: 30vh; overflow: auto; }

@@ -127,7 +127,7 @@
         <button class={['icon', { on: layout === name }]} aria-pressed={layout === name} aria-label={t(`layout.${name}`)} title={t(`layout.${name}`)} onclick={() => app.setLayout(name)}><Icon size={15} /></button>
       {/each}
     </div>
-    <button class={['row', 'muted', { on: app.dock }]} aria-pressed={app.dock} title="{t('globalNote')} (⌘J)" onclick={() => app.toggleDock()}><SquareTerminal size={14} /><span class="text">{t('terminal')}</span></button>
+    <button class={['row', 'muted', { on: app.dock }]} aria-pressed={app.dock} title="{t('globalTerminals')} (⌘J)" onclick={() => app.toggleDock()}><SquareTerminal size={14} /><span class="text">{t('terminal')}</span></button>
     <button class="row muted" onclick={refresh} title="{t('refreshAll')} (⌘R)"><RefreshCw size={14} class={refreshing ? 'spin' : ''} /><span class="text">{t('refreshAll')}</span></button>
   </div>
   <div class="scroll" bind:clientWidth={outer.width} bind:clientHeight={outer.height}>

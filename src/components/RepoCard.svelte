@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronRight, CloudUpload, FolderTree, GitBranch, GripVertical, RefreshCw, SquareTerminal, TriangleAlert } from '@lucide/svelte';
+  import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronRight, ChevronUp, CloudUpload, FolderTree, GitBranch, GripVertical, RefreshCw, SquareTerminal, TriangleAlert, X } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import { commonItems, remoteActions } from '../lib/repo-menu';
@@ -28,10 +28,16 @@
   const branch = $derived(status?.branch ?? (status?.head ? t('detached', { id: status.head.slice(0, 7) }) : t('noBranch')));
   const can = $derived(remoteActions(repo));
   const height = $derived(fill ? null : card.height);
+  const project = $derived(app.projectOf(path));
+  const place = $derived(app.place(path));
+  /** Only worth marking when there is another card to confuse it with. */
+  const current = $derived(app.current === path && app.tab.repos.length > 1);
   let article: HTMLElement;
 </script>
 
-<article class={{ fill: fill && !card.collapsed }} bind:this={article}>
+<!-- Only remembers the card in use, for the shortcuts. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<article class={{ fill: fill && !card.collapsed, current }} style:--project={app.color(project)} bind:this={article} onpointerdown={() => (app.lastCard = path)} onfocusin={() => (app.lastCard = path)}>
   <header class="row">
     <span
       class="grip"
@@ -42,12 +48,14 @@
       ondragstart={(e) => { e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/plain', path); e.dataTransfer!.setDragImage(article, 20, 20); onDrag(true); }}
       ondragend={() => onDrag(false)}><GripVertical size={15} /></span
     >
-    <h3 class="cut" title={path}>{app.name(path)}</h3>
-    <span class="grow"></span>
+    <div class="grow title" title={path}>
+      <h3 class="cut">{app.name(path)}</h3>
+      <p class="cut muted">{#if project}<b>{project.name}</b>{/if}{#if project && place}{' / '}{/if}{place}</p>
+    </div>
     {#if status?.behind}<span class="count" title={t('toPull', { n: status.behind })}>{status.behind}↓</span>{/if}
     {#if status?.ahead}<span class="count" title={t('toPush', { n: status.ahead })}>{status.ahead}↑</span>{/if}
     <button class="icon" disabled={!!repo.error} aria-label={t('viewFiles')} title={t('viewFiles')} onclick={() => app.openFiles(path)}><FolderTree size={16} /></button>
-    <button class={['icon', { live: terminals.has(session) }]} aria-pressed={card.terminal} aria-label={t(card.terminal ? 'hideTerminal' : 'showTerminal')} title={t(card.terminal ? 'hideTerminal' : 'showTerminal')} onclick={() => { card.terminal = !card.terminal; if (card.terminal) card.collapsed = false; }}><SquareTerminal size={16} /></button>
+    <button class={['icon', { live: terminals.has(session) }]} aria-pressed={card.terminal} aria-label={t(card.terminal ? 'hideTerminal' : 'showTerminal')} title="{t(card.terminal ? 'hideTerminal' : 'showTerminal')} (⌃⌘J)" onclick={() => app.toggleTerminal(path)}><SquareTerminal size={16} /></button>
     <button class="icon" aria-expanded={!card.collapsed} aria-label={t(card.collapsed ? 'expand' : 'collapse')} title={t(card.collapsed ? 'expand' : 'collapse')} onclick={() => (card.collapsed = !card.collapsed)}>{#if card.collapsed}<ChevronRight size={16} />{:else}<ChevronDown size={16} />{/if}</button>
     <Menu
       label={t('options')}
@@ -56,9 +64,9 @@
         { label: t('moveEarlier'), run: () => app.stepCard(path, -1), disabled: index === 0, divider: true },
         { label: t('moveLater'), run: () => app.stepCard(path, 1), disabled: index === app.order.length - 1 },
         ...sizes,
-        { label: t('removeFromTab'), run: () => app.toggleRepo(path), divider: true },
       ]}
     />
+    <button class="icon" aria-label={t('removeFromTab')} title={t('removeFromTab')} onclick={() => app.toggleRepo(path)}><X size={16} /></button>
   </header>
 
   <div class="row sync">
@@ -97,17 +105,24 @@
           </div>
         {/if}
       </div>
-      {#if card.terminal}{#key session}<TerminalPanel id={session} {path} />{/key}{/if}
+      {#if card.terminal}{#key session}<TerminalPanel id={session} {path} />{/key}
+      {:else if terminals.has(session)}
+        <button class="minimized row muted" aria-label={t('showTerminal')} title="{t('showTerminal')} (⌃⌘J)" onclick={() => app.toggleTerminal(path)}><SquareTerminal size={14} class="live" />{t('terminal')}<span class="grow"></span><ChevronUp size={15} /></button>
+      {/if}
     </div>
   {/if}
 </article>
 
 <style>
-  article { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  article { position: relative; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--project); border-radius: 10px; }
+  .current { border-inline-color: var(--muted); border-bottom-color: var(--muted); }
   .fill { display: flex; flex-direction: column; height: 100%; }
   .fill > .content { flex: 1; min-height: 0; }
   header { padding: 6px 6px 6px 5px; border-bottom: 1px solid var(--line); gap: 2px; }
-  h3 { font-size: 1.06em; margin-left: 3px; }
+  .title { margin-left: 3px; line-height: 1.3; }
+  h3 { font-size: 1.06em; }
+  .title p { font-size: 0.92em; }
+  .title b { color: var(--project); font-weight: 600; }
   .grip { color: var(--muted); cursor: grab; display: inline-flex; padding: 4px 1px; }
   .count { color: var(--muted); padding: 0 5px; font-variant-numeric: tabular-nums; }
   .live { color: var(--string); }
@@ -116,7 +131,9 @@
   .branch { border: 1px solid var(--line); padding: 3px 9px; max-width: 75%; }
   .content { display: flex; flex-direction: column; }
   .lists { overflow: auto; max-height: 420px; padding-bottom: 8px; }
-  .fixed .lists { max-height: none; flex: 1 1 0; }
+  .fixed .lists { max-height: none; flex: 1 1 0; min-height: 70px; }
+  .minimized { flex: none; width: 100%; padding: 3px 9px 3px 11px; border-top: 1px solid var(--line); border-radius: 0 0 9px 9px; background: var(--bg); }
+  .minimized :global(.live) { color: var(--string); }
   .alert { display: flex; gap: 8px; padding: 8px 12px; color: var(--danger); }
   .warn { color: var(--accent-ink); }
   .clean { padding: 6px 12px 2px; }

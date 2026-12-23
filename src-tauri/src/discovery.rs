@@ -5,7 +5,7 @@
 
 use serde::Serialize;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const MAX_DEPTH: usize = 5;
 const SKIP: [&str; 4] = ["node_modules", "vendor", "target", "dist"];
@@ -23,6 +23,8 @@ pub struct FoundRepo {
     pub path: String,
     pub name: String,
     pub kind: RepoKind,
+    /// Repository a worktree was made from.
+    pub main: Option<String>,
 }
 
 pub fn discover(root: &Path, include_worktrees: bool) -> Vec<FoundRepo> {
@@ -51,6 +53,16 @@ pub fn repo_kind(dir: &Path) -> Option<RepoKind> {
     })
 }
 
+/// The `.git` file of a worktree points to `<repository>/.git/worktrees/<name>`.
+fn main_repo(dir: &Path) -> Option<PathBuf> {
+    let text = fs::read_to_string(dir.join(".git")).ok()?;
+    let (git, _) = text.strip_prefix("gitdir:")?.trim().rsplit_once("/worktrees/")?;
+    // Git can be told to write relative paths.
+    let git = if Path::new(git).is_absolute() { git.into() } else { fs::canonicalize(dir.join(git)).ok()? };
+    // A bare repository has no `.git` folder: it is the repository.
+    if git.file_name()? == ".git" { git.parent().map(Path::to_path_buf) } else { Some(git) }
+}
+
 fn walk(dir: &Path, depth: usize, worktrees: bool, found: &mut Vec<FoundRepo>) {
     if let Some(kind) = repo_kind(dir)
         // A project folder that is itself a worktree was chosen on purpose.
@@ -60,6 +72,7 @@ fn walk(dir: &Path, depth: usize, worktrees: bool, found: &mut Vec<FoundRepo>) {
             path: dir.to_string_lossy().into(),
             name: dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy().into(),
             kind,
+            main: (kind == RepoKind::Worktree).then(|| main_repo(dir)).flatten().map(|p| p.to_string_lossy().into()),
         });
     }
     if depth == MAX_DEPTH {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drawing, iconName } from './file-icons';
 import { messages } from './i18n.svelte';
-import { columnsFor, fileMarks, fillColumns, fillGrid, inOrder, matchFiles, moveTo, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
+import { changeRows, columnsFor, fileMarks, fillColumns, fillGrid, freeColor, inOrder, matchFiles, moveTo, placeOf, projectOf, repoName, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
 
 const info: Record<string, SortInfo> = {
   a: { name: 'orders', project: 1, branch: 'TASK-10', changes: 0, lastCommit: 30 },
@@ -33,20 +33,38 @@ describe('saved state', () => {
     const s = restore(null);
     expect(s.tabs.map((t) => t.name)).toEqual(['untitled']);
     expect(s.activeTab).toBe(s.tabs[0].id);
-    expect(s.settings).toEqual({ theme: 'dark', codeTheme: 'ayu', language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: 256, dockHeight: 280 });
+    expect(s.settings).toEqual({ theme: 'dark', codeTheme: 'ayu', language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: 256, dockHeight: 280, changesTree: false, commitsTree: false });
   });
 
   it('keeps valid data and repairs the rest', () => {
     const s = restore({
       projects: [{ path: '/w/shop' }, {}],
-      tabs: [{ id: 't', name: 'TASK-1', repos: ['/r', '/r', 3], sort: 'bad', layout: 'bad', sizes: { rows: [1, -1], columns: [] }, cards: { '/r': { span: 9, height: 300, terminal: true } } }],
+      tabs: [{ id: 't', name: 'TASK-1', repos: ['/r', '/r', 3], sort: 'bad', layout: 'bad', sizes: { rows: [1, -1], columns: [] }, cards: { '/r': { span: 9, height: 300, terminal: true, terminalHeight: 5 } } }],
       activeTab: 'gone',
       settings: { language: 'es', fontSize: 99, autoFetch: 7, sidebarWidth: 20, dockHeight: 'x' },
     });
     expect(s.projects.map((p) => p.name)).toEqual(['shop']);
-    expect(s.tabs[0]).toMatchObject({ repos: ['/r'], sort: 'custom', layout: 'auto', sizes: null, cards: { '/r': { span: 3, height: 300, terminal: false } } });
+    expect(s.tabs[0]).toMatchObject({ repos: ['/r'], sort: 'custom', layout: 'auto', sizes: null, cards: { '/r': { span: 3, height: 300, terminal: false, terminalHeight: 90 } } });
     expect(s.activeTab).toBe('t');
     expect(s.settings).toMatchObject({ language: 'es', fontSize: 18, autoFetch: 0, sidebarWidth: 180, dockHeight: 280 });
+  });
+});
+
+describe('projects', () => {
+  it('gives each one its own color, also to those saved without it', () => {
+    expect(restore({ projects: [{ path: '/a' }, { path: '/b', color: 99 }, { path: '/c', color: 0 }] }).projects.map((p) => p.color)).toEqual([0, 1, 0]);
+    expect(freeColor([{ color: 0 }, { color: 2 }])).toBe(1);
+    expect(freeColor([])).toBe(0);
+  });
+
+  it('says where a repository comes from', () => {
+    const { projects } = restore({ projects: [{ path: '/w/shop' }, { path: '/w/shop/services' }] });
+    expect(projectOf(projects, '/w/shop/services/api')?.path).toBe('/w/shop/services');
+    expect(projectOf(projects, '/w/shopping')).toBeUndefined();
+    expect(repoName({ name: 'brave-otter', main: '/w/My shop' })).toBe('My shop · brave-otter');
+    expect(repoName({ name: 'api', main: null })).toBe('api');
+    const place = (path: string) => placeOf(path, { path: '/w/shop' });
+    expect([place('/w/shop'), place('/w/shop/api'), place('/w/shop/.claude/worktrees/brave-otter')]).toEqual(['', '', '.claude/worktrees']);
   });
 });
 
@@ -57,9 +75,9 @@ it('uses one to three columns', () => {
 describe('cards that fill the window', () => {
   it('picks the columns', () => {
     const auto = (width: number) => [1, 2, 3, 4, 5, 6, 9].map((n) => fillColumns('auto', n, width)).join('');
-    expect(auto(1400)).toBe('1232333');
-    expect(auto(900)).toBe('1222222');
-    expect(auto(500)).toBe('1111111');
+    expect(auto(1400)).toBe('1222222');
+    expect(auto(600)).toBe('1222222');
+    expect(auto(400)).toBe('1111111');
     expect([1400, 600, 300].map((w) => fillColumns('three', 1, w))).toEqual([3, 2, 1]);
   });
 
@@ -146,6 +164,13 @@ describe('files', () => {
     const entry = (name: string, folder = false) => ({ name, folder, ignored: false });
     const folders = { '': [entry('b10.ts'), entry('b9.ts'), entry('src', true), entry('app', true)], src: [entry('x.ts')], app: [entry('y.ts')] };
     expect(treeRows(folders, new Set(['src'])).map((r) => `${r.depth}${r.path}`)).toEqual(['0app', '0src', '1src/x.ts', '0b9.ts', '0b10.ts']);
+  });
+
+  it('lists changes by folder, joining those that only hold another', () => {
+    const files = ['src/app/b.ts', 'README.md', 'src/app/deep/er/a.ts', 'src/app/a.ts', 'nested/'].map((path) => ({ path }));
+    const rows = (closed: string[] = []) => changeRows(files, new Set(closed)).map((r) => `${r.depth}${r.name}${r.folder ? `(${r.files.length})` : `#${r.index}`}`);
+    expect(rows()).toEqual(['0src/app(3)', '1deep/er(1)', '2a.ts#2', '1a.ts#3', '1b.ts#0', '0nested/#4', '0README.md#1']);
+    expect(rows(['src/app'])).toEqual(['0src/app(3)', '0nested/#4', '0README.md#1']);
   });
 
   it('marks changed files and the folders around them', () => {

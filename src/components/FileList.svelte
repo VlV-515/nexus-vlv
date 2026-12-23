@@ -1,20 +1,28 @@
 <script lang="ts">
-  import { Check, Minus, Plus, Undo2 } from '@lucide/svelte';
+  import { Check, List, ListTree, Minus, Plus, Undo2 } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { LETTER, splitPath, STEP } from '../lib/files';
   import { t } from '../lib/i18n.svelte';
   import type { FileChange } from '../lib/types';
+  import { changeRows } from '../lib/workspace';
+  import { SvelteSet } from 'svelte/reactivity';
   import FileIcon from './FileIcon.svelte';
+  import FolderRow from './FolderRow.svelte';
 
   let { path, type, files }: { path: string; type: 'staged' | 'worktree' | 'conflict'; files: FileChange[] } = $props();
 
   let shown = $state(STEP);
+  const tree = $derived(app.settings.changesTree);
+  const closed = new SvelteSet<string>();
+  const rows = $derived(tree ? changeRows(files, closed) : files.map((file, index) => ({ folder: false as const, path: file.path, name: splitPath(file.path)[0], depth: 0, file, index })));
+  const indent = (depth: number) => `${12 + depth * 14}px`;
   const title = $derived(t(type === 'staged' ? 'staged' : type === 'conflict' ? 'conflicts' : 'changes'));
 </script>
 
 {#if files.length}
   <section>
     <h4 class="row"><span>{title}</span><span class="total">{files.length}</span><span class="grow"></span>
+      <button class="icon" aria-label={t(tree ? 'viewAsList' : 'viewAsTree')} title={t(tree ? 'viewAsList' : 'viewAsTree')} onclick={() => (app.settings.changesTree = !tree)}>{#if tree}<List size={14} />{:else}<ListTree size={14} />{/if}</button>
       {#if type === 'worktree'}
         <button class="icon" aria-label={t('discardAll')} title={t('discardAll')} onclick={() => app.discard(path, files)}><Undo2 size={14} /></button>
         <button class="icon" aria-label={t('stageAll')} title={t('stageAll')} onclick={() => app.stage(path, files)}><Plus size={15} /></button>
@@ -22,11 +30,23 @@
         <button class="icon" aria-label={t('unstageAll')} title={t('unstageAll')} onclick={() => app.unstage(path, files)}><Minus size={15} /></button>
       {/if}
     </h4>
-    {#each files.slice(0, shown) as file, index (file.path)}
-      {const [name, folder] = $derived(splitPath(file.path))}
+    {#each rows.slice(0, shown) as row (row.folder ? `${row.path}/` : row.path)}
+      {#if row.folder}
+        <FolderRow path={row.path} name={row.name} open={!closed.has(row.path)} indent={indent(row.depth)} ontoggle={() => { if (!closed.delete(row.path)) closed.add(row.path); }}>
+          {#snippet actions()}
+            {#if type === 'worktree'}
+              <button class="icon" aria-label="{t('discard')}: {row.name}" title={t('discard')} onclick={() => app.discard(path, row.files)}><Undo2 size={14} /></button>
+              <button class="icon" aria-label="{t('stage')}: {row.name}" title={t('stage')} onclick={() => app.stage(path, row.files)}><Plus size={15} /></button>
+            {:else if type === 'staged'}
+              <button class="icon" aria-label="{t('unstage')}: {row.name}" title={t('unstage')} onclick={() => app.unstage(path, row.files)}><Minus size={15} /></button>
+            {/if}
+          {/snippet}
+        </FolderRow>
+      {:else}
+      {const { file, name, index } = $derived(row)}
       <div class="item">
-        <button class="open" title={file.from ? `${file.from} → ${file.path}` : file.path} onclick={() => app.openFile(path, type, files, index)}>
-          <FileIcon path={file.path} /><span class={['name', { gone: file.kind === 'deleted' }]}>{name}</span><span class="cut muted folder">{folder}</span>
+        <button class="open" style:padding-left={indent(row.depth)} title={file.from ? `${file.from} → ${file.path}` : file.path} onclick={() => app.openFile(path, type, files, index)}>
+          <FileIcon path={file.path} /><span class={['name', { gone: file.kind === 'deleted' }]}>{name}</span><span class="cut muted folder">{tree ? '' : splitPath(file.path)[1]}</span>
         </button>
         <span class="actions">
           {#if type === 'worktree'}
@@ -40,8 +60,9 @@
         </span>
         <b class="kind {file.kind}">{LETTER[file.kind]}</b>
       </div>
+      {/if}
     {/each}
-    {#if files.length > shown}<button class="more" onclick={() => (shown += STEP)}>{t('more')} ({files.length - shown})</button>{/if}
+    {#if rows.length > shown}<button class="more" onclick={() => (shown += STEP)}>{t('more')} ({rows.length - shown})</button>{/if}
   </section>
 {/if}
 

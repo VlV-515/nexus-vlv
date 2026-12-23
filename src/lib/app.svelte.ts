@@ -3,7 +3,7 @@ import { api, asError } from './api';
 import { language, messages, t, type Key } from './i18n.svelte';
 import { terminals } from './terminals.svelte';
 import type { AppError, CardLayout, Commit, CommitDetail, DiffSource, FileChange, FoundRepo, Layout, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
-import { DEFAULT_SETTINGS, inOrder, moveTo, newCard, newId, newTab, restore, sortRepos } from './workspace';
+import { DEFAULT_SETTINGS, freeColor, inOrder, moveTo, newCard, newId, newTab, placeOf, PROJECT_COLORS, projectOf, repoName, restore, sortRepos } from './workspace';
 
 const PAGE = 20;
 
@@ -82,21 +82,26 @@ class App {
   globals = $state<string[]>([]);
   activeGlobal = $state('');
   dock = $state(false);
+  /** Card used last. */
+  lastCard = $state('');
 
   tab = $derived(this.tabs.find((t) => t.id === this.activeTab) ?? this.tabs[0]);
-  names = $derived(new Map(Object.values(this.found).flatMap((list) => (list ?? []).map((r) => [r.path, r.name] as const))));
+  names = $derived(new Map(Object.values(this.found).flatMap((list) => (list ?? []).map((r) => [r.path, repoName(r)] as const))));
   order = $derived(
     sortRepos(this.tab.repos, this.tab.sort, (path) => {
       const status = this.repos[path]?.status;
       return {
         name: this.name(path),
-        project: this.projects.findIndex((p) => path === p.path || path.startsWith(`${p.path}/`)),
+        project: this.projects.indexOf(this.projectOf(path)!),
         branch: status?.branch ?? '',
         changes: count(status),
         lastCommit: status?.lastCommit ?? 0,
       };
     }),
   );
+
+  /** Repository of the shortcuts: the card used last, or the first one. */
+  current = $derived(this.tab.repos.includes(this.lastCard) ? this.lastCard : this.order[0]);
 
   #running = new Map<string, Promise<void>>();
   #again = new Set<string>();
@@ -106,6 +111,10 @@ class App {
   #toast = 0;
 
   name = (path: string) => this.names.get(path) ?? path.split('/').pop() ?? path;
+  projectOf = (path: string) => projectOf(this.projects, path);
+  /** Folder that holds a repository, from its project. */
+  place = (path: string) => placeOf(path, this.projectOf(path));
+  color = (project?: Project) => (project ? `var(${PROJECT_COLORS[project.color]})` : 'var(--line)');
   changes = (path: string) => count(this.repos[path]?.status);
   /** State of a repository that is already registered. */
   repo = (path: string): RepoState => this.repos[path] ?? { logs: {}, message: '' };
@@ -210,7 +219,7 @@ class App {
       if (!path) return;
       const known = this.projects.find((p) => p.path === path);
       if (known) return await this.scan(known);
-      this.projects.push({ id: newId(), path, name: path.split('/').pop() || path, worktrees: false, collapsed: false, order: [] });
+      this.projects.push({ id: newId(), path, name: path.split('/').pop() || path, worktrees: false, collapsed: false, order: [], color: freeColor(this.projects) });
       await this.scan(this.projects[this.projects.length - 1]);
     } catch (error) {
       this.fail(error);
@@ -530,6 +539,15 @@ class App {
     }
     await terminals.close(open);
     return true;
+  }
+
+  /** Shows or hides the terminal of a card. Hiding it leaves it running. */
+  toggleTerminal(path: string | undefined = this.current) {
+    const card = path ? this.card(path) : undefined;
+    if (!card) return;
+    // In a collapsed card it is not on screen, whatever the card says.
+    card.terminal = card.collapsed || !card.terminal;
+    if (card.terminal) card.collapsed = false;
   }
 
   async endTerminal(path: string) {

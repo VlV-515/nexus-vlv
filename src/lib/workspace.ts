@@ -1,17 +1,44 @@
 /** Pure rules for tabs, card order and saved state. */
 import { AYU, CODE_THEMES } from './code-themes';
-import { LAYOUTS, SORTS, type CardLayout, type FileKind, type FolderEntry, type Layout, type SavedState, type Settings, type Sizes, type Sort, type Status, type Tab } from './types';
+import { LAYOUTS, SORTS, type CardLayout, type FileKind, type FolderEntry, type FoundRepo, type Layout, type Project, type SavedState, type Settings, type Sizes, type Sort, type Status, type Tab } from './types';
 
 /** Limits and starting size of the panels, in pixels. */
 export const SIDEBAR = { min: 180, max: 560, normal: 256 };
 export const DOCK = { min: 120, max: 900, normal: 280 };
+export const CARD_TERMINAL = { min: 90, max: 900, normal: 260 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'dark', codeTheme: AYU, language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: SIDEBAR.normal, dockHeight: DOCK.normal };
+export const DEFAULT_SETTINGS: Settings = { theme: 'dark', codeTheme: AYU, language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: SIDEBAR.normal, dockHeight: DOCK.normal, changesTree: false, commitsTree: false };
 export const UNTITLED = 'untitled';
 
 export const newId = () => crypto.randomUUID();
 export const newTab = (): Tab => ({ id: newId(), name: UNTITLED, repos: [], sort: 'custom', layout: 'auto', sizes: null, cards: {} });
-export const newCard = (): CardLayout => ({ span: 1, height: null, collapsed: false, terminal: false });
+export const newCard = (): CardLayout => ({ span: 1, height: null, collapsed: false, terminal: false, terminalHeight: null });
+
+/** Colors that tell projects apart. */
+export const PROJECT_COLORS = ['--type', '--keyword', '--constant', '--string', '--function', '--tag'];
+
+/** The color fewest projects have. */
+export function freeColor(projects: Pick<Project, 'color'>[]): number {
+  const uses = PROJECT_COLORS.map((_, i) => projects.filter((p) => p.color === i).length);
+  return uses.indexOf(Math.min(...uses));
+}
+
+const inside = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`);
+const lastName = (path: string) => path.split('/').pop() || path;
+
+/** The closest project that holds a repository. */
+export const projectOf = (projects: Project[], path: string): Project | undefined =>
+  projects.filter((p) => inside(path, p.path)).sort((a, b) => b.path.length - a.path.length)[0];
+
+/** Worktrees have made-up names, so they also say which repository they come from. */
+export const repoName = ({ name, main }: Pick<FoundRepo, 'name' | 'main'>) => (main ? `${lastName(main)} · ${name}` : name);
+
+/** Folder that holds a repository, from its project. Empty for the project itself and what is right inside it. */
+export function placeOf(path: string, project?: Pick<Project, 'path'>): string {
+  const folder = path.slice(0, path.lastIndexOf('/'));
+  if (!project) return folder;
+  return path === project.path ? '' : folder.slice(project.path.length + 1);
+}
 
 export interface SortInfo {
   name: string;
@@ -62,13 +89,14 @@ export function restore(saved: unknown): SavedState {
 
   const projects = list(raw.projects)
     .filter((p) => text(p?.path))
-    .map((p) => ({
+    .map((p, i) => ({
       id: text(p.id, newId()),
       path: p.path,
       name: text(p.name, p.path.split('/').pop()),
       worktrees: p.worktrees === true,
       collapsed: p.collapsed === true,
       order: list(p.order).filter((r) => typeof r === 'string'),
+      color: PROJECT_COLORS[p.color] ? p.color : i % PROJECT_COLORS.length,
     }));
   const tabs = list(raw.tabs).map((t): Tab => {
     const repos = [...new Set(list(t?.repos).filter((r) => typeof r === 'string'))];
@@ -90,6 +118,7 @@ export function restore(saved: unknown): SavedState {
               collapsed: c?.collapsed === true,
               // Shells do not survive a restart, so panels start closed.
               terminal: false,
+              terminalHeight: typeof c?.terminalHeight === 'number' ? clamp(c.terminalHeight, CARD_TERMINAL.min, CARD_TERMINAL.max) : null,
             },
           ];
         }),
@@ -113,6 +142,8 @@ export function restore(saved: unknown): SavedState {
       sidebar: s.sidebar !== false,
       sidebarWidth: clamp(Number(s.sidebarWidth) || SIDEBAR.normal, SIDEBAR.min, SIDEBAR.max),
       dockHeight: clamp(Number(s.dockHeight) || DOCK.normal, DOCK.min, DOCK.max),
+      changesTree: s.changesTree === true,
+      commitsTree: s.commitsTree === true,
     },
   };
 }
@@ -130,10 +161,10 @@ export const columnsFor = (width: number) => clamp(Math.floor((width + GAP) / 39
 
 /** Columns for `count` cards in a layout that fills the window. */
 export function fillColumns(layout: Exclude<Layout, 'free'>, count: number, width: number): number {
-  // Four cards look better as 2 by 2 than as three and a lonely one.
-  if (layout === 'auto') return Math.min(columnsFor(width), count === 4 ? 2 : Math.max(1, count));
-  // A chosen number of columns is kept while the cards can still be read.
-  return Math.min({ one: 1, three: 3 }[layout], Math.max(1, Math.floor((width + GAP) / LEAST_WIDTH)));
+  // Two per row; an odd one at the end takes the whole width.
+  const wanted = layout === 'auto' ? Math.min(2, Math.max(1, count)) : { one: 1, three: 3 }[layout];
+  // Kept while the cards can still be read.
+  return Math.min(wanted, Math.max(1, Math.floor((width + GAP) / LEAST_WIDTH)));
 }
 
 /** Space between cards. */
@@ -141,7 +172,7 @@ export const GAP = 12;
 /** Lowest rows that still leave room to work. When they do not fit, the grid scrolls. */
 const ROW = { normal: 280, terminal: 440 };
 /** Header and branch of a row with every card collapsed. */
-const CLOSED_ROW = 82;
+const CLOSED_ROW = 98;
 const LEAST_WIDTH = 240 + GAP;
 
 export interface FillInput {
@@ -276,10 +307,52 @@ export interface TreeRow extends FolderEntry {
   depth: number;
 }
 
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+export type ChangeRow<T> =
+  | { folder: true; path: string; name: string; depth: number; files: T[] }
+  | { folder: false; path: string; name: string; depth: number; file: T; index: number };
+
+/**
+ * Changed files by folder, as in VS Code: folders first, and those that only hold another
+ * folder share its row. `index` is the place of each file in the list received.
+ */
+export function changeRows<T extends { path: string }>(files: T[], closed: ReadonlySet<string>): ChangeRow<T>[] {
+  type Item = { file: T; index: number };
+  /** Next folder of a path. A repository without commits is listed as `name/`: that is not a folder to open. */
+  const next = (path: string, base: string) => {
+    const cut = path.indexOf('/', base.length);
+    return cut < 0 || cut === path.length - 1 ? null : path.slice(0, cut + 1);
+  };
+  const level = (items: Item[], base: string, depth: number): ChangeRow<T>[] => {
+    const folders = new Map<string, Item[]>();
+    const loose: Item[] = [];
+    for (const item of items) {
+      const folder = next(item.file.path, base);
+      if (folder === null) loose.push(item);
+      else if (folders.has(folder)) folders.get(folder)!.push(item);
+      else folders.set(folder, [item]);
+    }
+    return [
+      ...[...folders].sort(([a], [b]) => byName(a, b)).flatMap(([start, held]) => {
+        let end = start;
+        for (let to = next(held[0].file.path, end); to !== null && held.every((i) => next(i.file.path, end) === to); to = next(held[0].file.path, end)) end = to;
+        const path = end.slice(0, -1);
+        const row = { folder: true as const, path, name: path.slice(base.length), depth, files: held.map((i) => i.file) };
+        return closed.has(path) ? [row] : [row, ...level(held, end, depth + 1)];
+      }),
+      ...loose
+        .map(({ file, index }) => ({ folder: false as const, path: file.path, name: file.path.slice(base.length), depth, file, index }))
+        .sort((a, b) => byName(a.name, b.name)),
+    ];
+  };
+  return level(files.map((file, index) => ({ file, index })), '', 0);
+}
+
 /** Visible rows of the tree: folders first, each open one followed by its content. */
 export function treeRows(folders: Record<string, FolderEntry[]>, open: ReadonlySet<string>, folder = '', depth = 0): TreeRow[] {
   return (folders[folder] ?? [])
-    .toSorted((a, b) => Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+    .toSorted((a, b) => Number(b.folder) - Number(a.folder) || byName(a.name, b.name))
     .flatMap((entry) => {
       const path = folder ? `${folder}/${entry.name}` : entry.name;
       const row = { ...entry, path, depth };

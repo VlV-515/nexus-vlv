@@ -5,6 +5,7 @@ import type { Branch, Commit, FileChange, FileDiff, FileKind, FolderEntry, Login
 interface DemoRepo {
   name: string;
   project: string;
+  worktree: boolean;
   branch: string;
   upstream: boolean;
   behind: number;
@@ -24,9 +25,9 @@ const commit = (subject: string, hours: number, author = 'Ana Ruiz'): Commit => 
 const file = (path: string, kind: FileKind): FileChange => ({ path, from: null, kind });
 
 const repos: Record<string, DemoRepo> = {};
-const add = (project: string, folder: string, repo: Omit<DemoRepo, 'name' | 'project'>) => {
+const add = (project: string, folder: string, repo: Omit<DemoRepo, 'name' | 'project' | 'worktree'>) => {
   const path = folder ? `${project}/${folder}` : project;
-  repos[path] = { ...repo, project, name: path.split('/').pop()! };
+  repos[path] = { ...repo, project, worktree: folder.includes('worktrees/'), name: path.split('/').pop()! };
 };
 const BACK = '/demo/shop-backend';
 const FRONT = '/demo/shop-frontend';
@@ -44,6 +45,7 @@ add(BACK, 'services/auth-service', {
 add(BACK, 'services/docker-stack', { branch: 'develop', upstream: true, behind: 3, staged: [], changes: [file('docker-compose.yml', 'modified')], unpushed: [], pushed: [commit('chore: local services', 50, 'Luis Mora'), commit('fix: shared network name', 90)], run: 'docker compose up' });
 add(BACK, 'services/orders', { branch: 'TASK-102', upstream: false, behind: 0, staged: [], changes: [], unpushed: [commit('feat: delivery detail', 8)], pushed: [commit('feat: order history', 80)], run: 'go run .' });
 add(BACK, 'services/inventory', { branch: 'TASK-102', upstream: false, behind: 0, staged: [], changes: [file('stock.go', 'modified')], unpushed: [commit('feat: pickup orders', 9)], pushed: [commit('fix: rounding in stock totals', 100)], run: 'go run .' });
+add(BACK, '.claude/worktrees/brave-otter-101', { branch: 'claude/brave-otter-101', upstream: false, behind: 0, staged: [], changes: [file('README.md', 'modified')], unpushed: [commit('docs: shorten the guide', 4)], pushed: [commit('chore: workspace scripts', 40)], run: 'ls' });
 add(FRONT, '', {
   branch: 'TASK-101-price-list',
   upstream: true,
@@ -140,7 +142,7 @@ export const demo: Api = {
   loadState: async () => (params.has('empty') ? null : start),
   saveState: async () => {},
   pickFolder: async () => (params.has('empty') ? BACK : null),
-  discover: async (root) => Object.entries(repos).filter(([, r]) => r.project === root).map(([path, r]) => ({ path, name: r.name, kind: 'repo' })),
+  discover: async (root, worktrees) => Object.entries(repos).filter(([, r]) => r.project === root && (worktrees || !r.worktree)).map(([path, r]) => ({ path, name: r.name, kind: r.worktree ? 'worktree' : 'repo', main: r.worktree ? r.project : null })),
   async status(repo) {
     const r = of(repo);
     const status: Status = {

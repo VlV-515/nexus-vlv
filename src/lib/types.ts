@@ -24,6 +24,8 @@ export interface FoundRepo {
   path: string;
   name: string;
   kind: 'repo' | 'worktree' | 'submodule';
+  /** Repository a worktree was made from. */
+  main: string | null;
 }
 
 export interface Commit {
@@ -116,12 +118,14 @@ export interface Project {
   collapsed: boolean;
   /** Order given by hand to its repositories. */
   order: string[];
+  /** Place in `PROJECT_COLORS`. */
+  color: number;
 }
 
 export const SORTS = ['custom', 'name', 'name-desc', 'project', 'branch', 'changes', 'recent'] as const;
 export type Sort = (typeof SORTS)[number];
 
-/** How cards fill the window: as a mosaic, in a fixed number of columns, or with sizes set by hand. */
+/** How cards fill the window: two per row, in a fixed number of columns, or with sizes set by hand. */
 export const LAYOUTS = ['auto', 'one', 'three', 'free'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
@@ -133,6 +137,8 @@ export interface CardLayout {
   height: number | null;
   collapsed: boolean;
   terminal: boolean;
+  /** Height of the terminal in pixels, or `null` for the usual one. */
+  terminalHeight: number | null;
 }
 
 /** Sizes set by hand in the layouts that fill the window, as shares of it. An empty list means equal parts. */
@@ -168,6 +174,10 @@ export interface Settings {
   sidebarWidth: number;
   /** Height of the panel with the terminals that belong to no repository. */
   dockHeight: number;
+  /** Whether changed files are listed by folder. */
+  changesTree: boolean;
+  /** The same for the files of a commit. */
+  commitsTree: boolean;
 }
 
 export interface SavedState {

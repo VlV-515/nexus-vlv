@@ -2,7 +2,7 @@
   import { followPointer } from '../lib/drag';
   import { clamp } from '../lib/workspace';
 
-  /** Edge that resizes a panel by dragging, with the arrow keys, or back to `normal` with a double click. */
+  /** Edge that resizes a panel by dragging, with the arrow keys, or back to `normal`, or what `onreset` does, with a double click. */
   interface Props {
     label: string;
     value: number;
@@ -11,14 +11,18 @@
     normal: number;
     /** The panel is to the left of the edge, or below it. */
     side: 'left' | 'below';
+    onreset?: () => void;
   }
-  let { label, value = $bindable(), min, max, normal, side }: Props = $props();
+  let { label, value = $bindable(), min, max, normal, side, onreset }: Props = $props();
   const set = (next: number) => (value = Math.round(clamp(next, min, max)));
 
-  function drag(event: PointerEvent) {
-    // What is on screen can be smaller than the saved size in a small window.
+  /** What is on screen can be smaller than the saved size in a small window. */
+  function size(event: Event) {
     const panel = (event.currentTarget as HTMLElement).parentElement!;
-    const start = side === 'left' ? panel.offsetWidth : panel.offsetHeight;
+    return side === 'left' ? panel.offsetWidth : panel.offsetHeight;
+  }
+  function drag(event: PointerEvent) {
+    const start = size(event);
     followPointer(event, (dx, dy) => set(start + (side === 'left' ? dx : -dy)));
   }
   function keys(event: KeyboardEvent) {
@@ -26,7 +30,7 @@
     const step = steps[event.key];
     if (!step) return;
     event.preventDefault();
-    set(value + step);
+    set(size(event) + step);
   }
 </script>
 
@@ -43,7 +47,7 @@
   aria-valuemin={min}
   aria-valuemax={max}
   onpointerdown={drag}
-  ondblclick={() => set(normal)}
+  ondblclick={() => (onreset ? onreset() : set(normal))}
   onkeydown={keys}
 ></div>
 

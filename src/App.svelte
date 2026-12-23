@@ -27,6 +27,7 @@
     'close-tab': () => (app.files ? app.closeFiles() : app.closeTab(app.tab.id)),
     refresh: () => app.refreshAll(),
     terminal: () => app.toggleDock(),
+    'repo-terminal': () => app.toggleTerminal(),
     sidebar: () => app.toggleSidebar(),
     'next-tab': () => app.stepTab(1),
     'previous-tab': () => app.stepTab(-1),
@@ -91,7 +92,7 @@
   <main>
     <TabBar />
     {#if app.ready}<RepoGrid />{/if}
-    {#if app.dock}<TerminalDock />{/if}
+    {#if app.globals.length}<TerminalDock />{/if}
   </main>
 </div>
 

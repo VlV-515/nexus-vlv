@@ -25,7 +25,10 @@ fn discovery_finds_ignored_repos_and_hides_worktrees() {
     let names = |all| discover(&s.repo, all).into_iter().map(|r| r.name).collect::<Vec<_>>();
     assert_eq!(names(false), ["mi repo ñ", "5", "api", "Zeta"]);
     let all = discover(&s.repo, true);
-    assert_eq!(all.iter().find(|r| r.name == "task").unwrap().kind, RepoKind::Worktree);
+    let task = all.iter().find(|r| r.name == "task").unwrap();
+    assert_eq!(task.kind, RepoKind::Worktree);
+    assert_eq!(task.main.as_ref().map(|m| fs::canonicalize(m).unwrap()), Some(fs::canonicalize(&s.repo).unwrap()));
+    assert!(all.iter().all(|r| r.main.is_none() || r.kind == RepoKind::Worktree));
     assert_eq!(discover(&s.repo.join(".claude/worktrees/task"), false).len(), 1);
     // Nested repositories are not reported as changes of the parent.
     assert!(status(&s.repo).unwrap().changes.is_empty());
