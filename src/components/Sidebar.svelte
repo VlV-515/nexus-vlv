@@ -3,7 +3,7 @@
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import type { Project } from '../lib/types';
-  import { SIDEBAR } from '../lib/workspace';
+  import { PROJECT_COLORS, SIDEBAR } from '../lib/workspace';
   import { remoteActions, sidebarItems } from '../lib/repo-menu';
   import Menu from './Menu.svelte';
   import MenuList, { type Anchor, type MenuItem } from './MenuList.svelte';
@@ -96,6 +96,7 @@
           </button>
           <Menu
             label={t('options')}
+            palette={{ label: t('projectColor'), colors: PROJECT_COLORS.map((name, i) => ({ label: t(`color.${name}`), color: `var(--project-${name})`, chosen: project.color === i, run: () => (project.color = i) })) }}
             items={[
               { label: t('rescan'), run: () => app.scan(project) },
               { label: project.worktrees ? t('hideWorktrees') : t('showWorktrees'), run: () => app.toggleWorktrees(project) },
@@ -114,7 +115,10 @@
             {const state = $derived(app.repos[repo.path])}
             {const changes = $derived(app.changes(repo.path))}
             {const can = $derived(remoteActions(app.repo(repo.path)))}
-            <label
+            <!-- The buttons are outside the label: inside, one that turns off while it works would check the box. -->
+            <div
+              role="group"
+              aria-label={app.name(repo.path)}
               class={['repo', { open: menu?.path === repo.path, dragged: dragged?.repo === repo.path }, dragged?.project === project.id && mark(app.reposOf(project).map((r) => r.path), repo.path, dragged.repo)]}
               title={repo.path}
               draggable="true"
@@ -123,12 +127,14 @@
               ondragover={(e) => hover(e, project.id, repo.path)}
               ondrop={(e) => drop(e, project, repo.path)}
               oncontextmenu={(e) => openMenu(e, repo.path, project.id)}>
+              <label>
               <input type="checkbox" checked={app.tab.repos.includes(repo.path)} onchange={(e) => toggle(e.currentTarget, repo.path)} />
               <span class="grow">
                 <span class="cut line">{app.name(repo.path)}{#if repo.kind === 'submodule'}<small>{repo.kind}</small>{/if}</span>
                 <span class="cut line muted branch">{state?.error ? app.errorText(state.error, repo.path) : (state?.status?.branch ?? (state?.status?.head ? t('detached', { id: state.status.head.slice(0, 7) }) : ' '))}</span>
                 {#if repo.kind === 'worktree'}<span class="row muted branch worktree"><GitFork size={11} role="img" aria-label="worktree" /><span class="cut">{app.place(repo.path) || 'worktree'}</span></span>{/if}
               </span>
+              </label>
               {#if state?.status && !state.error}
                 <span class="marks">
                   {#if state.busy}<RefreshCw size={12} class="spin" />{/if}
@@ -137,9 +143,9 @@
                   {#if changes}<span class="dirty" title={t('pendingChanges', { n: changes })}><Pencil size={11} />{changes}</span>{/if}
                 </span>
               {/if}
-              {#if !state?.error && can.fetch}<button class="icon quick" aria-label="{t('fetch')}: {repo.name}" title={t('fetch')} onclick={() => app.fetch(repo.path)}><RefreshCw size={14} /></button>{/if}
+              {#if !state?.error && state?.status?.hasRemote}<button class="icon quick" disabled={!can.fetch} aria-label="{t('fetch')}: {repo.name}" title={t('fetch')} onclick={() => app.fetch(repo.path)}><RefreshCw size={14} /></button>{/if}
               {#if !state?.error}<button class="icon quick" aria-label="{t('viewFiles')}: {repo.name}" title={t('viewFiles')} onclick={() => app.openFiles(repo.path)}><FolderTree size={15} /></button>{/if}
-            </label>
+            </div>
           {/each}
         {/if}
       </section>
@@ -168,7 +174,9 @@
   header { position: sticky; top: 0; z-index: 1; padding: 5px 8px 3px 4px; background: var(--panel); }
   header :global(.mark) { color: var(--project); margin-right: 2px; }
   .name { font-weight: 600; padding: 2px 4px; gap: 3px; }
-  .repo { display: flex; align-items: center; gap: 9px; padding: 4px 12px 4px 10px; margin-left: 11px; border-left: 2px solid var(--project); }
+  .repo, .repo label { display: flex; align-items: center; gap: 9px; }
+  .repo label { flex: 1; padding: 4px 0 4px 10px; }
+  .repo { padding-right: 12px; margin-left: 11px; border-left: 2px solid var(--project); }
   .dragged { opacity: 0.5; }
   .before { box-shadow: inset 0 2px var(--accent); }
   .after { box-shadow: inset 0 -2px var(--accent); }

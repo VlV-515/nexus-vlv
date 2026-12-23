@@ -14,8 +14,8 @@ export const newId = () => crypto.randomUUID();
 export const newTab = (): Tab => ({ id: newId(), name: UNTITLED, repos: [], sort: 'custom', layout: 'auto', sizes: null, cards: {} });
 export const newCard = (): CardLayout => ({ span: 1, height: null, collapsed: false, terminal: false, terminalHeight: null });
 
-/** Colors that tell projects apart. */
-export const PROJECT_COLORS = ['--type', '--keyword', '--constant', '--string', '--function', '--tag'];
+/** Colors that tell projects apart, in `app.css` as `--project-<name>`. Saved by place: add new ones at the end. */
+export const PROJECT_COLORS = ['blue', 'orange', 'purple', 'green', 'yellow', 'teal', 'red', 'pink', 'gray'] as const;
 
 /** The color fewest projects have. */
 export function freeColor(projects: Pick<Project, 'color'>[]): number {

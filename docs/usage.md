@@ -10,7 +10,8 @@ The project menu (`…`) can scan the folder again, show linked worktrees, or
 remove the project from the list. Removing it never deletes files.
 
 Each project has its own color, in the sidebar and at the top of its cards. Cards also
-say which project they belong to and the folder they are in.
+say which project they belong to and the folder they are in. Choose another color at the
+top of the project menu (`…`).
 
 A worktree is named after the repository it comes from, such as
 `shop-backend · brave-otter`, with the folder that holds it below: `.claude/worktrees`

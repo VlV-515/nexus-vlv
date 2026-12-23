@@ -131,7 +131,7 @@ class App {
   projectOf = (path: string) => projectOf(this.projects, path);
   /** Folder that holds a repository, from its project. */
   place = (path: string) => placeOf(path, this.projectOf(path));
-  color = (project?: Project) => (project ? `var(${PROJECT_COLORS[project.color]})` : 'var(--line)');
+  color = (project?: Project) => (project ? `var(--project-${PROJECT_COLORS[project.color]})` : 'var(--line)');
   changes = (path: string) => count(this.repos[path]?.status);
   /** State of a repository that is already registered. */
   repo = (path: string): RepoState => this.repos[path] ?? { logs: {}, message: '' };
