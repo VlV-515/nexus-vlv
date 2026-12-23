@@ -2,12 +2,19 @@
 
 ## Projects
 
-A project is a folder. **Add project** (`⌘O`) looks for Git repositories in it and
+A project is a folder. **Add project** (`⌘O`, or the folder icon next to the search) looks for Git repositories in it and
 up to five levels below, including repositories ignored by their parent. It skips
 `node_modules`, `vendor`, `target`, `dist` and hidden folders.
 
 The project menu (`…`) can scan the folder again, show linked worktrees, or
 remove the project from the list. Removing it never deletes files.
+
+Each project has its own color, in the sidebar and at the top of its cards. Cards also
+say which project they belong to and the folder they are in.
+
+A worktree is named after the repository it comes from, such as
+`shop-backend · brave-otter`, with the folder that holds it below: `.claude/worktrees`
+means that Claude made it.
 
 Drag a project by its name, or a repository inside its project, to change their
 order. **Move up** and **Move down**, in their menus, do the same.
@@ -19,7 +26,8 @@ Next to each repository, `↓` counts commits to pull, `↑` commits to push and
 pencil files with changes. Git only knows about new commits on the remote after a
 fetch.
 
-Point at a repository and click its folder icon to see its files. Right-click it to
+Click `↓` to pull and `↑` to push. Point at a repository to see two more buttons: fetch,
+and the folder icon, which shows its files. Right-click it to
 act on it without opening its card: view its files, switch branch,
 fetch, pull, push, open a terminal there, refresh, discard, show it in Finder,
 copy its path, or add it to the tab.
@@ -37,11 +45,11 @@ its changes are the same in all of them.
 
 - **Move:** drag the dotted handle, or use **Move earlier** and **Move later** in
   the card menu. Moving a card switches the order to Custom.
+- **Remove:** `✕` takes the card out of the tab. Nothing is deleted.
 - **Layout:** the icons at the top choose how cards use the window. Each tab
   remembers its own. Clicking an icon, even the current one, discards the sizes set
   by hand.
-  - **Mosaic** picks the columns from the number of cards: four make a 2 by 2
-    grid, nine a 3 by 3 one.
+  - **Grid** puts two cards per row. An odd one at the end takes the whole width.
   - **One** or **three columns**, or fewer if they do not fit.
   - **Free** gives each card its own height, as tall as its content by default.
 
@@ -64,6 +72,10 @@ its changes are the same in all of them.
   - A tracked file goes back to its staged or last committed version. **This
     cannot be undone.**
   - A new file goes to the Trash.
+
+The tree icon in the section title lists the files by folder, and the buttons of a
+folder act on everything inside it. Commits have their own tree icon, so each can be
+shown in its own way.
 
 The letters are Git's: `M` modified, `A` added, `D` deleted, `R` renamed,
 `U` untracked, `!` in conflict.
@@ -102,8 +114,9 @@ Click a file to compare it, with the old version on the left. Files of a commit
 also show its message and the rest of its files. The arrows jump between changes and `Esc`
 closes the window. Binary files and files over 2 MB are not shown.
 
-**Edit** opens the file on disk at the same place, and the comparison is updated when
-you save. Commits do not have that button, because they never change.
+**Open in files** opens the file on disk in the file tree, at the same place, and the
+comparison is updated when you save. The icon next to each file in the list does the
+same. From a commit it also opens the file as it is now, not as it was then.
 
 ## Files
 
@@ -136,6 +149,9 @@ the repository folder.
 
 - Hiding the terminal, collapsing the card or changing tabs leaves commands
   running.
+- A hidden terminal leaves a bar at the bottom of the card. Click it to go back.
+- Drag the top edge of the terminal to resize it; double-click it to reset it.
+- `⌃⌘J` shows or hides the terminal of the card used last, which has a brighter border.
 - The trash button ends the terminal.
 - Closing a tab or the app ends its terminals. If something is running, the app
   asks first.
@@ -144,6 +160,7 @@ the repository folder.
 The **Terminal** button at the top right (`⌘J`) opens a panel with terminals that
 belong to no card and are the same in every tab. `+` adds one in your home folder;
 **Open a terminal here**, in the sidebar, adds one in that repository. Drag the top edge of the panel to resize it.
+Hiding the panel leaves its tabs at the bottom of the window.
 
 ## Settings
 
@@ -167,6 +184,7 @@ belong to no card and are the same in every tab. `+` adds one in your home folde
 | Refresh | `⌘R` |
 | Show or hide the sidebar | `⌘B` |
 | Shared terminals | `⌘J` |
+| Terminal of the card used last | `⌃⌘J` |
 | Commit | `⌘Enter` in the message |
 | Save or format the open file | `⌘S` / `⇧⌥F` |
 | Settings | `⌘,` |
