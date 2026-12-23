@@ -1,5 +1,6 @@
 /** Application state and every action the interface can start. */
 import { api, asError } from './api';
+import { planSync, runGroups, type BatchAction, type Plan } from './batch';
 import { language, messages, t, type Key } from './i18n.svelte';
 import { terminals } from './terminals.svelte';
 import type { AppError, CardLayout, Commit, CommitDetail, DiffSource, FileChange, FoundRepo, Layout, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
@@ -48,6 +49,21 @@ export interface OpenDiff {
   message: string;
 }
 
+/** One action over the repositories of a tab. */
+export interface Batch {
+  action: BatchAction;
+  repos: {
+    path: string;
+    chosen: boolean;
+    state: 'waiting' | 'running' | 'done' | 'skipped' | 'failed';
+    note: string;
+    /** Git's own message. */
+    detail: string;
+  }[];
+  started: boolean;
+  finished: boolean;
+}
+
 export interface RepoState {
   status?: Status;
   error?: AppError;
@@ -77,6 +93,7 @@ class App {
   saves = $state(0);
   dialog = $state<'settings' | 'about' | null>(null);
   branchPicker = $state<string | null>(null);
+  batch = $state<Batch | null>(null);
   renaming = $state<string | null>(null);
   /** Terminals of the bottom panel, shared by every tab. */
   globals = $state<string[]>([]);
@@ -437,6 +454,59 @@ class App {
   // Both ends of a rename leave the index together.
   unstage = (path: string, files: FileChange[]) => this.run(path, 'stage', () => api.unstage(path, files.flatMap((f) => (f.kind === 'renamed' && f.from ? [f.path, f.from] : [f.path]))));
   switchBranch = (path: string, name: string, remote: boolean) => this.run(path, 'switch', () => api.switchBranch(path, name, remote));
+
+  // ---- Several repositories
+
+  /** Starts an action over every repository of the tab. Branches and push show first what they would do. */
+  openBatch(action: BatchAction) {
+    this.batch = { action, repos: this.order.map((path) => ({ path, chosen: true, state: 'waiting', note: '', detail: '' })), started: false, finished: false };
+    if (action !== 'fetch' && action !== 'pull') return;
+    const plans = this.batch.repos.map(({ path }) => {
+      const { status, error } = this.repo(path);
+      return [path, status && !error ? planSync(action, status) : null] as const;
+    });
+    void this.runBatch(this.batch, new Map(plans));
+  }
+
+  /** A failure in one repository does not stop the others, and nothing is undone. */
+  async runBatch(batch: Batch, plans: Map<string, Plan | null>, name = '') {
+    const { action } = batch;
+    batch.started = true;
+    for (const repo of batch.repos) {
+      const plan = plans.get(repo.path);
+      const { error } = this.repo(repo.path);
+      repo.note = !repo.chosen ? t('batchLeftOut') : plan ? t(plan.note, plan.values) : error ? this.errorText(error, repo.path) : t('batchNotRead');
+      if (!repo.chosen || !plan?.run) repo.state = 'skipped';
+    }
+    const work = (path: string): Promise<void> => {
+      const target = plans.get(path)?.target;
+      if (action === 'switch') return api.switchBranch(path, target!.name, target!.remote);
+      if (action === 'create') return api.createBranch(path, name, target?.name ?? null);
+      return api[action](path);
+    };
+    // Worktrees share their repository, so they take turns.
+    const mains = new Map(Object.values(this.found).flatMap((list) => (list ?? []).map((r) => [r.path, r.main ?? r.path] as const)));
+    await runGroups(batch.repos.filter((r) => r.state === 'waiting'), (r) => mains.get(r.path) ?? r.path, async (repo) => {
+      repo.state = 'running';
+      let failure: AppError | undefined;
+      const ok = await this.run(repo.path, action === 'create' ? 'switch' : action, () => work(repo.path).catch((e) => {
+        failure = asError(e);
+        throw e;
+      }), true);
+      repo.state = ok ? 'done' : 'failed';
+      if (failure) Object.assign(repo, { note: this.errorText(failure, repo.path), detail: failure.detail });
+    });
+    batch.finished = true;
+    const failed = batch.repos.filter((r) => r.state === 'failed');
+    const open = this.batch === batch;
+    // Closed before the end: what failed is still told.
+    if (!open) failed.forEach((r) => this.notify(r.note, 'error', r.detail));
+    // Fetch and pull had no preview, so what they left out stays on screen.
+    const unseen = (action === 'fetch' || action === 'pull') && batch.repos.some((r) => r.state === 'skipped');
+    if (failed.length || (open && unseen)) return;
+    if (open) this.batch = null;
+    this.notify(t('batchDone', { action: t(`batch.${action}`), n: batch.repos.filter((r) => r.state === 'done').length }));
+  }
 
   async commit(path: string) {
     const repo = this.repos[path];

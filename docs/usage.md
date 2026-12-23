@@ -108,6 +108,21 @@ Click the branch to search, switch or create one, from the current branch or fro
 another. Choosing a remote branch creates the local one that follows it. If your
 changes would be overwritten, Git refuses and nothing is lost.
 
+## Several repositories at once
+
+With two or more repositories in the tab, the buttons next to the order act on all of
+them. Each one is an independent action: if Git refuses in one, the rest go on, its
+message is shown, and nothing is undone.
+
+- **Branch:** switch all to a branch, or create it in all. Before running you see what
+  each repository would do, and can uncheck any. Those without that branch, or that
+  already have the new one, are left out. A new branch starts at the current branch of
+  each repository, or at another you choose. Fetch first to see new remote branches.
+- **Fetch** and **pull** run right away.
+- **Push** shows first how many commits go up and where.
+
+There is no commit or discard for several repositories.
+
 ## Diffs
 
 Click a file to compare it, with the old version on the left. Files of a commit

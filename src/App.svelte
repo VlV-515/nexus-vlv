@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import About from './components/About.svelte';
+  import BatchModal from './components/BatchModal.svelte';
   import BranchPicker from './components/BranchPicker.svelte';
   import ConfirmDialog from './components/ConfirmDialog.svelte';
   import RepoGrid from './components/RepoGrid.svelte';
@@ -107,6 +108,7 @@
   {/await}
 {/if}
 {#if app.branchPicker}<BranchPicker repo={app.branchPicker} />{/if}
+{#if app.batch}<BatchModal batch={app.batch} />{/if}
 {#if app.dialog === 'settings'}<Settings />{/if}
 {#if app.dialog === 'about'}<About />{/if}
 {#if app.confirm}<ConfirmDialog confirm={app.confirm} />{/if}

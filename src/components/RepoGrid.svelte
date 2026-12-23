@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowDownUp, Columns3, Layers, LayoutDashboard, LayoutGrid, RectangleHorizontal, RefreshCw, SquareTerminal } from '@lucide/svelte';
+  import { ArrowDownToLine, ArrowDownUp, ArrowUpFromLine, CloudDownload, Columns3, GitBranch, Layers, LayoutDashboard, LayoutGrid, RectangleHorizontal, RefreshCw, SquareTerminal } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { followPointer } from '../lib/drag';
   import { t } from '../lib/i18n.svelte';
@@ -120,6 +120,15 @@
         {#each SORTS as sort (sort)}<option value={sort}>{t(`sort.${sort}`)}</option>{/each}
       </select>
     </label>
+    {#if app.tab.repos.length > 1}
+      <div class="batch row" role="group" aria-label={t('batchActions', { n: app.tab.repos.length })} title={t('batchActions', { n: app.tab.repos.length })}>
+        <span class="muted text">{t('batchRepos', { n: app.tab.repos.length })}</span>
+        <button class="icon" aria-label={t('batchBranch')} title={t('batchBranch')} onclick={() => app.openBatch('switch')}><GitBranch size={15} /></button>
+        <button class="icon" aria-label={t('batch.fetch')} title={t('batch.fetch')} onclick={() => app.openBatch('fetch')}><CloudDownload size={15} /></button>
+        <button class="icon" aria-label={t('batch.pull')} title={t('batch.pull')} onclick={() => app.openBatch('pull')}><ArrowDownToLine size={15} /></button>
+        <button class="icon" aria-label={t('batch.push')} title={t('batch.push')} onclick={() => app.openBatch('push')}><ArrowUpFromLine size={15} /></button>
+      </div>
+    {/if}
     <span class="grow"></span>
     <div class="layouts row" role="group" aria-label={t('layout')}>
       {#each LAYOUTS as name (name)}
@@ -175,6 +184,8 @@
 <style>
   .area { display: grid; grid-template-rows: auto minmax(0, 1fr); }
   .bar { padding: 8px 12px; container-type: inline-size; }
+  .batch { flex: none; gap: 1px; padding: 0 3px; border: 1px solid var(--line); border-radius: 7px; }
+  .batch .text { padding: 0 5px; }
   .layouts { gap: 1px; margin-right: 6px; }
   @container (max-width: 640px) { .text { display: none; } }
   .on { background: var(--raised); color: var(--ink); }

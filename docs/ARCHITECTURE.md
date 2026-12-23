@@ -34,6 +34,7 @@ Svelte components ── lib/app.svelte.ts ── lib/api.ts
 | --- | --- |
 | `lib/app.svelte.ts` | All shared state and every action |
 | `lib/workspace.ts` | Pure rules: order, tabs and saved state. Tested. |
+| `lib/batch.ts` | Pure rules for actions over several repositories. Tested. |
 | `lib/api.ts` | The only door to Rust |
 | `lib/demo.ts` | Fictional data for the browser. Not part of a release. |
 | `lib/i18n.svelte.ts` | Texts in English and Spanish |
@@ -52,6 +53,11 @@ never as shell text, and Git is told not to prompt for credentials.
 **Reading never locks.** Status runs with `GIT_OPTIONAL_LOCKS=0`, so watching a
 repository does not get in the way of a command in the terminal. Actions on the
 same repository wait for each other.
+
+**Actions over several repositories say what they will do.** Each one gets a plan or a
+reason to be left out, and Git still has the last word. A failure does not stop the rest,
+and nothing is rolled back. Worktrees of one repository take turns, because they share
+its branches.
 
 **Discovery ignores `.gitignore`.** A workspace repository often ignores the
 repositories nested in it, and those are the ones people want to see.
