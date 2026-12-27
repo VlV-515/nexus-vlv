@@ -64,6 +64,7 @@ pub fn run() {
             commands::fetch,
             commands::pull,
             commands::push,
+            commands::create_on_github,
             commands::branches,
             commands::switch_branch,
             commands::create_branch,

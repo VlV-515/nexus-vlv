@@ -55,7 +55,7 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 | Nexus vlv does | Nexus vlv leaves to other tools |
 | --- | --- |
 | Stage, unstage, commit and discard | Stash, merge, rebase and conflict editing |
-| Fetch, pull, push and publish a branch | Pull requests and issue trackers |
+| Fetch, pull, push, and publish a branch or a new GitHub repository | Pull requests and issue trackers |
 | Search, switch and create branches, in one repository or in all | Branch deletion and history graphs |
 | Show file and commit diffs | Language servers, debugging and refactoring |
 | Browse files and make small edits | Creating, renaming and deleting files |
@@ -145,7 +145,7 @@ The [usage guide](docs/usage.md) covers the rest, shortcuts included.
 
 ## Privacy
 
-Nexus vlv has no server. It only uses the network when Git does: when you fetch, pull or push, or when you turn on automatic fetch. Projects, tabs and settings are saved on your Mac, without credentials or terminal output.
+Nexus vlv has no server. It only uses the network when Git does: when you fetch, pull or push, or when you turn on automatic fetch. Publishing on GitHub uses your own GitHub CLI. Projects, tabs and settings are saved on your Mac, without credentials or terminal output.
 
 ## Learn more
 

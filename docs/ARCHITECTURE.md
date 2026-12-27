@@ -19,6 +19,7 @@ Svelte components ── lib/app.svelte.ts ── lib/api.ts
 | `commands.rs` | Thin commands: validate, call a module, return |
 | `git/runner.rs` | Runs the system `git`, with time limits and one write at a time per repository |
 | `git/{status,log,diff,branch,actions}.rs` | Read and change repositories |
+| `git/github.rs` | Creates a repository on GitHub with the user's GitHub CLI |
 | `files.rs` | Lists, reads, saves and formats the files of a repository |
 | `discovery.rs` | Finds repositories inside a project |
 | `watcher.rs` | Reports changes on disk for the repositories on screen |
@@ -49,6 +50,10 @@ Svelte components ── lib/app.svelte.ts ── lib/api.ts
 **The system Git instead of a library.** Hooks, SSH, credential helpers and
 configuration work exactly as in the terminal. Arguments are passed as a list,
 never as shell text, and Git is told not to prompt for credentials.
+
+**The GitHub CLI to publish.** `gh` already keeps the user's session, so the app needs no
+sign-in and sees no token. It only creates the repository and adds the remote; the push is
+the same as any other, so if it fails the push button repeats it.
 
 **Reading never locks.** Status runs with `GIT_OPTIONAL_LOCKS=0`, so watching a
 repository does not get in the way of a command in the terminal. Actions on the

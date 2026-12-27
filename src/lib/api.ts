@@ -31,6 +31,8 @@ export interface Api {
   fetch(repo: string): Promise<void>;
   pull(repo: string): Promise<void>;
   push(repo: string): Promise<void>;
+  /** Creates it empty and adds it as `origin`. Returns its address. */
+  createOnGitHub(repo: string, name: string, isPrivate: boolean): Promise<string>;
   branches(repo: string): Promise<Branch[]>;
   switchBranch(repo: string, name: string, remote: boolean): Promise<void>;
   createBranch(repo: string, name: string, from: string | null): Promise<void>;
@@ -80,6 +82,7 @@ const native: Api = {
   fetch: (repo) => invoke('fetch', { repo }),
   pull: (repo) => invoke('pull', { repo }),
   push: (repo) => invoke('push', { repo }),
+  createOnGitHub: (repo, name, isPrivate) => invoke('create_on_github', { repo, name, private: isPrivate }),
   branches: (repo) => invoke('branches', { repo }),
   switchBranch: (repo, name, remote) => invoke('switch_branch', { repo, name, remote }),
   createBranch: (repo, name, from) => invoke('create_branch', { repo, name, from }),

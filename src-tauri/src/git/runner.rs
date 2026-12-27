@@ -47,6 +47,22 @@ pub fn write(repo: &Path, args: &[&str], stdin: Option<&[u8]>) -> Result<Output>
     check(exec(repo, args, stdin, false, WRITE_TIMEOUT)?)
 }
 
+/// Runs the GitHub CLI in a repository. It never asks anything, looks for
+/// updates or sends telemetry.
+pub fn github(gh: &Path, repo: &Path, args: &[&str]) -> Result<Output> {
+    let lock = repo_lock(repo);
+    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let mut command = Command::new(gh);
+    command.args(args).current_dir(repo);
+    set_environment(&mut command);
+    command.env("GH_PROMPT_DISABLED", "1").env("GH_NO_UPDATE_NOTIFIER", "1").env("GH_TELEMETRY", "false").env("NO_COLOR", "1");
+    finish(&mut command, None, READ_TIMEOUT).map_err(|e| match e.code {
+        "start" if !repo.is_dir() => AppError::new("missing_folder", e.detail),
+        "start" => AppError::new("gh_missing", e.detail),
+        _ => e,
+    })
+}
+
 fn check(output: Output) -> Result<Output> {
     if output.ok {
         return Ok(output);
@@ -60,18 +76,22 @@ fn repo_lock(repo: &Path) -> Arc<Mutex<()>> {
     LOCKS.get_or_init(Default::default).lock().unwrap().entry(repo.to_path_buf()).or_default().clone()
 }
 
-fn exec(repo: &Path, args: &[&str], stdin: Option<&[u8]>, read_only: bool, timeout: Duration) -> Result<Output> {
-    let env = shell_env::login_env();
-    let mut command = Command::new("git");
-    command.args(["-c", "core.quotepath=false", "-c", "color.ui=false"]).args(args).current_dir(repo);
-    command.envs(env);
+/// The user's environment, always about the repository of the current folder.
+fn set_environment(command: &mut Command) {
+    command.envs(shell_env::login_env());
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR"] {
         command.env_remove(name);
     }
+    command.env("GIT_TERMINAL_PROMPT", "0");
+}
+
+fn exec(repo: &Path, args: &[&str], stdin: Option<&[u8]>, read_only: bool, timeout: Duration) -> Result<Output> {
+    let mut command = Command::new("git");
+    command.args(["-c", "core.quotepath=false", "-c", "color.ui=false"]).args(args).current_dir(repo);
+    set_environment(&mut command);
     command
         // Paths are file names, never patterns: `[id].ts` must stay literal.
         .env("GIT_LITERAL_PATHSPECS", "1")
-        .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_EDITOR", "true")
         .env("GIT_MERGE_AUTOEDIT", "no")
         .env("GIT_PAGER", "cat");

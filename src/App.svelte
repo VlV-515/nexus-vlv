@@ -4,6 +4,7 @@
   import BatchModal from './components/BatchModal.svelte';
   import BranchPicker from './components/BranchPicker.svelte';
   import ConfirmDialog from './components/ConfirmDialog.svelte';
+  import PublishModal from './components/PublishModal.svelte';
   import RepoGrid from './components/RepoGrid.svelte';
   import Settings from './components/Settings.svelte';
   import Sidebar from './components/Sidebar.svelte';
@@ -108,6 +109,7 @@
   {/await}
 {/if}
 {#if app.branchPicker}<BranchPicker repo={app.branchPicker} />{/if}
+{#if app.publishing}<PublishModal repo={app.publishing} />{/if}
 {#if app.batch}<BatchModal batch={app.batch} />{/if}
 {#if app.dialog === 'settings'}<Settings />{/if}
 {#if app.dialog === 'about'}<About />{/if}

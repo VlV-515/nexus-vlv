@@ -68,7 +68,7 @@ export interface RepoState {
   status?: Status;
   error?: AppError;
   logs: Partial<Record<LogScope, LogPage>>;
-  /** Running operation: fetch, pull, push, commit or switch. */
+  /** Running operation: fetch, pull, push, publish, commit or switch. */
   busy?: string;
   message: string;
 }
@@ -93,6 +93,8 @@ class App {
   saves = $state(0);
   dialog = $state<'settings' | 'about' | null>(null);
   branchPicker = $state<string | null>(null);
+  /** Repository being published on GitHub. */
+  publishing = $state<string | null>(null);
   batch = $state<Batch | null>(null);
   renaming = $state<string | null>(null);
   /** Terminals of the bottom panel, shared by every tab. */
@@ -454,6 +456,31 @@ class App {
   // Both ends of a rename leave the index together.
   unstage = (path: string, files: FileChange[]) => this.run(path, 'stage', () => api.unstage(path, files.flatMap((f) => (f.kind === 'renamed' && f.from ? [f.path, f.from] : [f.path]))));
   switchBranch = (path: string, name: string, remote: boolean) => this.run(path, 'switch', () => api.switchBranch(path, name, remote));
+
+  /** Creates the repository on GitHub and pushes the branch. Returns what went wrong, to correct it in the dialog. */
+  async publish(path: string, name: string, isPrivate: boolean): Promise<string | null> {
+    let url = '';
+    let failure: AppError | undefined;
+    const created = await this.run(path, 'publish', async () => {
+      try {
+        url = await api.createOnGitHub(path, name, isPrivate);
+      } catch (error) {
+        failure = asError(error);
+        throw error;
+      }
+    }, true);
+    const open = this.publishing === path;
+    if (!created) {
+      const error = failure ?? { code: 'other', detail: '' };
+      // Closed before the end: the failure is still told.
+      if (!open) this.fail(error, path);
+      return [this.errorText(error, path), error.code === 'github' ? error.detail : ''].filter(Boolean).join('\n');
+    }
+    // The remote exists from here on: if the push fails, the usual button repeats it.
+    if (open) this.publishing = null;
+    if (await this.push(path)) this.notify(t('publishDone', { name: this.name(path) }), 'info', url);
+    return null;
+  }
 
   // ---- Several repositories
 

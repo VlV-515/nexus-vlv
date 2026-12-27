@@ -3,7 +3,7 @@
 use crate::discovery::{self, FoundRepo};
 use crate::error::{AppError, Result};
 use crate::files;
-use crate::git::{actions, branch, diff, log, status};
+use crate::git::{actions, branch, diff, github, log, status};
 use crate::login_item::{self, LoginItem};
 use crate::store::Store;
 use crate::terminal::Terminals;
@@ -153,6 +153,11 @@ pub async fn pull(repo: PathBuf) -> Result<()> {
 #[tauri::command]
 pub async fn push(repo: PathBuf) -> Result<()> {
     in_repo(repo, actions::push).await
+}
+
+#[tauri::command]
+pub async fn create_on_github(repo: PathBuf, name: String, private: bool) -> Result<String> {
+    in_repo(repo, move |r| github::create(r, &name, private)).await
 }
 
 #[tauri::command]

@@ -8,6 +8,8 @@ interface DemoRepo {
   worktree: boolean;
   branch: string;
   upstream: boolean;
+  /** Only on the Mac, without a remote. */
+  local?: boolean;
   behind: number;
   staged: FileChange[];
   changes: FileChange[];
@@ -46,6 +48,7 @@ add(BACK, 'services/docker-stack', { branch: 'develop', upstream: true, behind: 
 add(BACK, 'services/orders', { branch: 'TASK-102', upstream: false, behind: 0, staged: [], changes: [], unpushed: [commit('feat: delivery detail', 8)], pushed: [commit('feat: order history', 80)], run: 'go run .' });
 add(BACK, 'services/inventory', { branch: 'TASK-102', upstream: false, behind: 0, staged: [], changes: [file('stock.go', 'modified')], unpushed: [commit('feat: pickup orders', 9)], pushed: [commit('fix: rounding in stock totals', 100)], run: 'go run .' });
 add(BACK, '.claude/worktrees/brave-otter-101', { branch: 'claude/brave-otter-101', upstream: false, behind: 0, staged: [], changes: [file('README.md', 'modified')], unpushed: [commit('docs: shorten the guide', 4)], pushed: [commit('chore: workspace scripts', 40)], run: 'ls' });
+add(BACK, 'services/Catálogo web', { branch: 'main', upstream: false, local: true, behind: 0, staged: [], changes: [], unpushed: [commit('feat: product list', 1), commit('chore: first commit', 2)], pushed: [], run: 'go run .' });
 add(FRONT, '', {
   branch: 'TASK-101-price-list',
   upstream: true,
@@ -133,7 +136,7 @@ const start = {
   ],
   tabs: [
     { id: '1', name: 'TASK-101', repos: [`${BACK}/services/auth-service`, `${BACK}/services/docker-stack`, FRONT] },
-    { id: '2', name: 'TASK-102', repos: [`${BACK}/services/orders`, `${BACK}/services/inventory`] },
+    { id: '2', name: 'TASK-102', repos: [`${BACK}/services/orders`, `${BACK}/services/inventory`, `${BACK}/services/Catálogo web`] },
   ],
   settings: { language: params.get('lang'), theme: params.get('theme') },
 };
@@ -151,7 +154,7 @@ export const demo: Api = {
       upstream: r.upstream ? `origin/${r.branch}` : null,
       ahead: r.unpushed.length,
       behind: r.behind,
-      hasRemote: true,
+      hasRemote: !r.local,
       operation: null,
       lastCommit: (r.unpushed[0] ?? r.pushed[0]).time,
       staged: r.staged,
@@ -216,6 +219,12 @@ export const demo: Api = {
     if (params.has('fail')) throw { code: 'git', detail: '! [rejected] HEAD -> develop (fetch first)\nerror: failed to push some refs' };
     r.pushed.unshift(...r.unpushed.splice(0));
     r.upstream = true;
+  },
+  async createOnGitHub(repo, name) {
+    await wait(900);
+    if (params.has('fail')) throw { code: 'github', detail: 'GraphQL: Name already exists on this account (createRepository)' };
+    of(repo).local = false;
+    return `https://github.com/ana/${name}`;
   },
   async branches(repo) {
     const make = (name: string, remote: boolean, hours: number): Branch => ({ name, remote, current: name === of(repo).branch, busy: false, time: now - hours * 3600, author: 'Ana Ruiz', subject: 'feat: latest work' });

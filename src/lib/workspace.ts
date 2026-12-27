@@ -379,3 +379,9 @@ export function textChange(from: string, to: string): [number, number, string] |
   while (tail < least - start && from[from.length - 1 - tail] === to[to.length - 1 - tail]) tail++;
   return [start, from.length - tail, to.slice(start, to.length - tail)];
 }
+
+/** Name suggested on GitHub for a folder, with only what GitHub accepts. */
+export function githubName(path: string): string {
+  const folder = path.split('/').pop() ?? '';
+  return folder.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
+}

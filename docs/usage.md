@@ -90,6 +90,13 @@ push (`↑`).
 The three buttons fetch, pull and push. A branch that is not on the remote yet
 shows **Publish** instead of push. Pull uses your own Git configuration.
 
+A repository without a remote shows **Publish on GitHub**. Choose the name, which starts
+as the folder's, and whether it is private or public. The app creates the repository, adds
+it as `origin` and pushes the current branch with its commits. To create it in an
+organization, write `organization/name`. It uses the
+[GitHub CLI](https://cli.github.com): install it with `brew install gh` and sign in once
+with `gh auth login`.
+
 Click a commit to unfold its files, with the lines added and removed in each one.
 Click a file to open its diff.
 

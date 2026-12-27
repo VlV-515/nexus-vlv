@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drawing, iconName } from './file-icons';
 import { messages } from './i18n.svelte';
-import { changeRows, columnsFor, fileMarks, fillColumns, fillGrid, freeColor, inOrder, matchFiles, moveTo, placeOf, projectOf, repoName, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
+import { changeRows, columnsFor, fileMarks, fillColumns, fillGrid, freeColor, githubName, inOrder, matchFiles, moveTo, placeOf, projectOf, repoName, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
 
 const info: Record<string, SortInfo> = {
   a: { name: 'orders', project: 1, branch: 'TASK-10', changes: 0, lastCommit: 30 },
@@ -187,5 +187,14 @@ describe('files', () => {
     }
     expect(textChange('one\n  two\nthree', 'one\ntwo\nthree')).toEqual([4, 6, '']);
     expect(textChange('a', 'a')).toBeNull();
+  });
+});
+
+describe('name on GitHub', () => {
+  it('comes from the folder', () => {
+    expect(githubName('/code/term-vlv')).toBe('term-vlv');
+    expect(githubName('/code/Catálogo de año (nuevo)')).toBe('Catalogo-de-ano-nuevo');
+    expect(githubName('/code/site.example_2')).toBe('site.example_2');
+    expect(githubName('/code/日本')).toBe('');
   });
 });

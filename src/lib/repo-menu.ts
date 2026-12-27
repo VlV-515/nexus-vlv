@@ -13,6 +13,9 @@ export function remoteActions({ status, busy }: RepoState) {
     fetch: ready,
     pull: ready && !!status.upstream,
     push: ready && !!status.branch && !!status.head,
+    /** Without a remote, the repository itself can be published. */
+    local: !!status && !status.hasRemote,
+    create: !busy && !!status && !status.hasRemote && !!status.branch && !!status.head,
   };
 }
 
@@ -38,7 +41,9 @@ export function sidebarItems(path: string): MenuItem[] {
     { label: t('switchBranch'), run: () => (app.branchPicker = path), disabled: !!error || !status },
     { label: t('fetch'), run: () => app.fetch(path), disabled: !!error || !can.fetch, divider: true },
     { label: counted(t('pull'), status?.behind), run: () => app.pull(path), disabled: !!error || !can.pull },
-    { label: counted(t(can.published ? 'push' : 'publish'), status?.ahead), run: () => app.push(path), disabled: !!error || !can.push },
+    can.local
+      ? { label: `${t('publishGitHub')}…`, run: () => (app.publishing = path), disabled: !!error || !can.create }
+      : { label: counted(t(can.published ? 'push' : 'publish'), status?.ahead), run: () => app.push(path), disabled: !!error || !can.push },
     { label: t('openTerminal'), run: () => app.addGlobal(path), disabled: !!error, divider: true },
     ...commonItems(path),
     { label: t(app.tab.repos.includes(path) ? 'removeFromTab' : 'addToTab'), run: () => app.toggleRepo(path), divider: true },

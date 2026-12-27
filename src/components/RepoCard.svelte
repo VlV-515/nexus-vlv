@@ -74,9 +74,13 @@
     <span class="grow"></span>
     <button class="icon" disabled={!can.fetch} aria-label={t('fetch')} title={t('fetch')} onclick={() => app.fetch(path)}><RefreshCw size={15} class={repo.busy === 'fetch' ? 'spin' : ''} /></button>
     <button class="icon" disabled={!can.pull} aria-label={t('pull')} title={t('pull')} onclick={() => app.pull(path)}>{#if repo.busy === 'pull'}<RefreshCw size={15} class="spin" />{:else}<ArrowDownToLine size={15} />{/if}</button>
-    <button class={['icon', { hot: status?.hasRemote && (status.ahead > 0 || !can.published) }]} disabled={!can.push} aria-label={t(can.published ? 'push' : 'publish')} title={t(can.published ? 'push' : 'publish')} onclick={() => app.push(path)}>
-      {#if repo.busy === 'push'}<RefreshCw size={15} class="spin" />{:else if can.published}<ArrowUpFromLine size={15} />{:else}<CloudUpload size={16} />{/if}
-    </button>
+    {#if can.local}
+      <button class="icon" disabled={!can.create} aria-label={t('publishGitHub')} title={t('publishGitHub')} onclick={() => (app.publishing = path)}>{#if repo.busy === 'publish' || repo.busy === 'push'}<RefreshCw size={15} class="spin" />{:else}<CloudUpload size={16} />{/if}</button>
+    {:else}
+      <button class={['icon', { hot: status?.hasRemote && (status.ahead > 0 || !can.published) }]} disabled={!can.push} aria-label={t(can.published ? 'push' : 'publish')} title={t(can.published ? 'push' : 'publish')} onclick={() => app.push(path)}>
+        {#if repo.busy === 'push'}<RefreshCw size={15} class="spin" />{:else if can.published}<ArrowUpFromLine size={15} />{:else}<CloudUpload size={16} />{/if}
+      </button>
+    {/if}
   </div>
 
   {#if !card.collapsed}
@@ -92,6 +96,13 @@
                 <textarea class="field" rows={Math.min(6, repo.message.split('\n').length)} bind:value={app.repos[path].message} placeholder={t('commitMessage')} aria-label={t('commitMessage')} onkeydown={(e) => { if (e.key === 'Enter' && e.metaKey) { e.preventDefault(); void app.commit(path); } }}></textarea>
                 <button class="primary" title={status.staged.length ? null : t('stageFirst')} disabled={!repo.message.trim() || !status.staged.length || !!repo.busy}>{t('commit')}</button>
               </form>
+            {/if}
+            {#if can.local}
+              <div class="publish">
+                <button class={['row', app.changes(path) ? 'second' : 'primary']} title={status.head ? null : t('publishCommitFirst')} disabled={!can.create} onclick={() => (app.publishing = path)}>
+                  {#if repo.busy === 'publish'}<RefreshCw size={15} class="spin" />{:else}<CloudUpload size={16} />{/if}{t('publishGitHub')}
+                </button>
+              </div>
             {/if}
             <FileList {path} type="conflict" files={status.conflicts} />
             <FileList {path} type="staged" files={status.staged} />
@@ -138,5 +149,9 @@
   .warn { color: var(--accent-ink); }
   .clean { padding: 6px 12px 2px; }
   form { display: grid; gap: 6px; padding: 6px 10px; }
+  .publish { padding: 6px 10px; }
+  form + .publish { padding-top: 0; }
+  .publish button { width: 100%; justify-content: center; }
+  .second { border: 1px solid var(--line); font-weight: 600; }
   textarea { resize: none; display: block; }
 </style>

@@ -21,7 +21,15 @@ pub fn login_env() -> &'static HashMap<String, String> {
         env.retain(|k, _| {
             matches!(
                 k.as_str(),
-                "PATH" | "SSH_AUTH_SOCK" | "LANG" | "LC_ALL" | "GNUPGHOME" | "NVM_DIR" | "GIT_SSH" | "GIT_SSH_COMMAND"
+                "PATH"
+                    | "SSH_AUTH_SOCK"
+                    | "LANG"
+                    | "LC_ALL"
+                    | "GNUPGHOME"
+                    | "NVM_DIR"
+                    | "GIT_SSH"
+                    | "GIT_SSH_COMMAND"
+                    | "GH_CONFIG_DIR"
             )
         });
         let path = env.entry("PATH".into()).or_insert_with(|| std::env::var("PATH").unwrap_or_default());
