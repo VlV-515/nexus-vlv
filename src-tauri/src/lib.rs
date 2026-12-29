@@ -10,6 +10,7 @@ mod store;
 mod terminal;
 #[cfg(test)]
 mod tests;
+mod update;
 mod watcher;
 
 use store::Store;
@@ -21,6 +22,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             // Lets a test run use its own data instead of the user's.
             let dir = match std::env::var_os("NEXUS_DATA_DIR") {
@@ -29,6 +31,7 @@ pub fn run() {
             };
             app.manage(Store::new(&dir));
             app.manage(Terminals::default());
+            app.manage(update::Pending::default());
             let handle = app.handle().clone();
             app.manage(RepoWatcher::new(move |repos| {
                 let _ = handle.emit("repos-changed", repos);
@@ -80,6 +83,9 @@ pub fn run() {
             commands::terminals_close,
             commands::login_item,
             commands::set_login_item,
+            update::check_update,
+            update::download_update,
+            update::install_update,
             menu::set_menu_language,
         ])
         .build(tauri::generate_context!())

@@ -15,7 +15,10 @@ The app works on real code. Losing it is the worst bug it can have.
   never dropped without asking. Nothing is formatted or saved on its own.
 - Show Git's own message when it fails. Do not retry with stronger options.
 - Never ask for, store or log credentials, file contents or terminal output.
-- No telemetry and no network use apart from Git, and the user's GitHub CLI when they
-  publish a repository.
+- No telemetry and no network use apart from Git, the user's GitHub CLI when they
+  publish a repository, and looking for new versions in the app's GitHub releases. That
+  one can be turned off, sends nothing about the user, and never installs without a click.
+- An update is installed only with a valid signature for the version it announces. Never
+  weaken that, and never put the private key in the repository or in a log.
 - Test over temporary repositories with a local remote and `NEXUS_DATA_DIR`, never
   over the user's repositories.

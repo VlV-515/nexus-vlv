@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PanelLeft, Plus, X } from '@lucide/svelte';
+  import { Download, PanelLeft, Plus, X } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
 
@@ -47,13 +47,18 @@
     {/each}
   </div>
   <button class="icon" aria-label={t('newTab')} title="{t('newTab')} (⌘T)" onclick={() => app.addTab()}><Plus size={16} /></button>
+  {#if app.update}
+    <span class="grow"></span>
+    <button class="update row" title={t('updateTitle', { version: app.update.version })} onclick={() => (app.dialog = 'update')}><Download size={14} />{app.update.phase === 'downloading' ? `${app.update.percent}%` : t('updateTo', { version: app.update.version })}</button>
+  {/if}
 </div>
 
 <style>
-  .bar { display: flex; align-items: center; gap: 4px; height: 40px; background: var(--panel); border-bottom: 1px solid var(--line); padding-right: 40px; }
+  .bar { display: flex; align-items: center; gap: 4px; height: 40px; background: var(--panel); border-bottom: 1px solid var(--line); padding-right: 12px; }
   .side { margin-left: 6px; flex: none; }
   /* Room for the window buttons, which the sidebar no longer holds. */
   .alone { padding-left: 76px; }
+  .update { flex: none; padding: 3px 10px; border: 1px solid var(--accent); color: var(--accent-ink); }
   .tabs { display: flex; height: 100%; overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab { display: flex; align-items: center; flex: none; max-width: 240px; padding-right: 4px; color: var(--muted); border-right: 1px solid var(--line); border-bottom: 2px solid transparent; }

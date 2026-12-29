@@ -28,6 +28,7 @@ Svelte components ── lib/app.svelte.ts ── lib/api.ts
 | `shell_env.rs` | Reads the environment of the login shell once |
 | `store.rs` | Saves the state |
 | `login_item.rs` | Opens the app with the Mac, through `SMAppService`. macOS keeps the setting. |
+| `update.rs` | Finds, downloads and installs signed new versions of the app |
 | `menu.rs` | Native menu in both languages |
 
 ## Interface: `src`
@@ -95,6 +96,12 @@ by byte opens read only.
 instead of merging again, so it agrees with the user's Git settings and with what was already
 resolved elsewhere. Both versions come from the index and are only shown: the place of
 each conflict in them is found by its text and the lines around it.
+
+**The app updates itself, but only with a signed version.** It reads `latest.json` from the
+last GitHub release. The signature is the author's, independent of Apple's, and covers the
+package and its version number, so neither a changed file nor an old version passed off as
+new is installed. The interface never calls the updater plugin: it uses three commands of
+its own. Without a public key in `tauri.conf.json`, or outside a packaged app, it is off.
 
 ## Saved data
 

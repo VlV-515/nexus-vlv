@@ -109,6 +109,12 @@ export interface Branch {
   subject: string;
 }
 
+/** Version of the app that can replace this one. */
+export interface Release {
+  version: string;
+  notes: string;
+}
+
 export interface AppError {
   code: string;
   detail: string;
@@ -178,6 +184,8 @@ export interface Settings {
   fontSize: number;
   /** Minutes between automatic fetches; 0 turns it off. */
   autoFetch: number;
+  /** Whether the app looks for new versions on its own. */
+  autoUpdate: boolean;
   /** Whether the sidebar is on screen. */
   sidebar: boolean;
   sidebarWidth: number;

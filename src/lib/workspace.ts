@@ -7,7 +7,7 @@ export const SIDEBAR = { min: 180, max: 560, normal: 256 };
 export const DOCK = { min: 120, max: 900, normal: 280 };
 export const CARD_TERMINAL = { min: 90, max: 900, normal: 260 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'dark', codeTheme: AYU, language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: SIDEBAR.normal, dockHeight: DOCK.normal, changesTree: false, commitsTree: false };
+export const DEFAULT_SETTINGS: Settings = { theme: 'dark', codeTheme: AYU, language: 'en', fontSize: 13, autoFetch: 0, autoUpdate: true, sidebar: true, sidebarWidth: SIDEBAR.normal, dockHeight: DOCK.normal, changesTree: false, commitsTree: false };
 export const UNTITLED = 'untitled';
 
 export const newId = () => crypto.randomUUID();
@@ -139,6 +139,7 @@ export function restore(saved: unknown): SavedState {
       language: s.language === 'es' ? 'es' : 'en',
       fontSize: clamp(Number(s.fontSize) || 13, 11, 18),
       autoFetch: [5, 15, 30].includes(Number(s.autoFetch)) ? Number(s.autoFetch) : 0,
+      autoUpdate: s.autoUpdate !== false,
       sidebar: s.sidebar !== false,
       sidebarWidth: clamp(Number(s.sidebarWidth) || SIDEBAR.normal, SIDEBAR.min, SIDEBAR.max),
       dockHeight: clamp(Number(s.dockHeight) || DOCK.normal, DOCK.min, DOCK.max),

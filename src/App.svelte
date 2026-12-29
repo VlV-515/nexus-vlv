@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import About from './components/About.svelte';
   import BatchModal from './components/BatchModal.svelte';
   import BranchPicker from './components/BranchPicker.svelte';
@@ -9,6 +9,7 @@
   import Settings from './components/Settings.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import TabBar from './components/TabBar.svelte';
+  import UpdateModal from './components/UpdateModal.svelte';
   import TerminalDock from './components/TerminalDock.svelte';
   import Toasts from './components/Toasts.svelte';
   import { api } from './lib/api';
@@ -23,6 +24,7 @@
   const menu: Record<string, () => unknown> = {
     about: () => (app.dialog = 'about'),
     settings: () => (app.dialog = 'settings'),
+    'check-update': () => app.checkUpdate(true),
     quit: () => app.quit(),
     'add-project': () => app.addProject(),
     'new-tab': () => app.addTab(),
@@ -78,6 +80,12 @@
     repos.forEach((r) => void app.refresh(r));
   });
   $effect(() => {
+    if (!app.ready || !app.settings.autoUpdate) return;
+    untrack(() => void app.checkUpdate());
+    const timer = setInterval(() => void app.checkUpdate(), 6 * 3_600_000);
+    return () => clearInterval(timer);
+  });
+  $effect(() => {
     const minutes = app.settings.autoFetch;
     if (!minutes) return;
     const timer = setInterval(() => {
@@ -118,6 +126,7 @@
 {#if app.batch}<BatchModal batch={app.batch} />{/if}
 {#if app.dialog === 'settings'}<Settings />{/if}
 {#if app.dialog === 'about'}<About />{/if}
+{#if app.dialog === 'update' && app.update}<UpdateModal update={app.update} />{/if}
 {#if app.confirm}<ConfirmDialog confirm={app.confirm} />{/if}
 <Toasts />
 

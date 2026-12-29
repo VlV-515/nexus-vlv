@@ -53,7 +53,7 @@ describe('saved state', () => {
     const s = restore(null);
     expect(s.tabs.map((t) => t.name)).toEqual(['untitled']);
     expect(s.activeTab).toBe(s.tabs[0].id);
-    expect(s.settings).toEqual({ theme: 'dark', codeTheme: 'ayu', language: 'en', fontSize: 13, autoFetch: 0, sidebar: true, sidebarWidth: 256, dockHeight: 280, changesTree: false, commitsTree: false });
+    expect(s.settings).toEqual({ theme: 'dark', codeTheme: 'ayu', language: 'en', fontSize: 13, autoFetch: 0, autoUpdate: true, sidebar: true, sidebarWidth: 256, dockHeight: 280, changesTree: false, commitsTree: false });
   });
 
   it('keeps valid data and repairs the rest', () => {
@@ -61,12 +61,12 @@ describe('saved state', () => {
       projects: [{ path: '/w/shop' }, {}],
       tabs: [{ id: 't', name: 'TASK-1', repos: ['/r', '/r', 3], sort: 'bad', layout: 'bad', sizes: { rows: [1, -1], columns: [] }, cards: { '/r': { span: 9, height: 300, terminal: true, terminalHeight: 5 } } }],
       activeTab: 'gone',
-      settings: { language: 'es', fontSize: 99, autoFetch: 7, sidebarWidth: 20, dockHeight: 'x' },
+      settings: { language: 'es', fontSize: 99, autoFetch: 7, autoUpdate: false, sidebarWidth: 20, dockHeight: 'x' },
     });
     expect(s.projects.map((p) => p.name)).toEqual(['shop']);
     expect(s.tabs[0]).toMatchObject({ repos: ['/r'], sort: 'custom', layout: 'auto', sizes: null, cards: { '/r': { span: 3, height: 300, terminal: false, terminalHeight: 90 } } });
     expect(s.activeTab).toBe('t');
-    expect(s.settings).toMatchObject({ language: 'es', fontSize: 18, autoFetch: 0, sidebarWidth: 180, dockHeight: 280 });
+    expect(s.settings).toMatchObject({ language: 'es', fontSize: 18, autoFetch: 0, autoUpdate: false, sidebarWidth: 180, dockHeight: 280 });
   });
 });
 

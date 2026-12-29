@@ -1,7 +1,7 @@
 /** Calls to the Rust side. In a plain browser (`npm run dev`) sample data answers instead. */
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { AppError, Branch, CommitDetail, Conflict, DiffSource, FileDiff, FileText, FolderEntry, FoundRepo, LoginItem, LogPage, LogScope, SavedState, Status } from './types';
+import type { AppError, Branch, CommitDetail, Conflict, DiffSource, FileDiff, FileText, FolderEntry, FoundRepo, LoginItem, LogPage, LogScope, Release, SavedState, Status } from './types';
 
 export interface Api {
   loadState(): Promise<unknown>;
@@ -46,6 +46,12 @@ export interface Api {
   loginItem(): Promise<LoginItem>;
   /** Returns how it was left. */
   setLoginItem(on: boolean): Promise<LoginItem>;
+  /** Newest version, or `null` when this is the one. */
+  checkUpdate(): Promise<Release | null>;
+  /** Reports the percentage downloaded. */
+  downloadUpdate(progress: (percent: number) => void): Promise<void>;
+  /** Replaces the app and opens the new one. */
+  installUpdate(): Promise<void>;
   /** Without a repository, it opens in the user's folder. */
   openTerminal(id: string, repo: string | null, cols: number, rows: number, output: (bytes: Uint8Array) => void): Promise<void>;
   writeTerminal(id: string, data: string): Promise<void>;
@@ -97,6 +103,9 @@ const native: Api = {
   setMenuLanguage: (spanish) => invoke('set_menu_language', { spanish }),
   loginItem: () => invoke('login_item'),
   setLoginItem: (on) => invoke('set_login_item', { on }),
+  checkUpdate: () => invoke('check_update'),
+  downloadUpdate: (progress) => invoke('download_update', { progress: new Channel<number>(progress) }),
+  installUpdate: () => invoke('install_update'),
   openTerminal: (id, repo, cols, rows, onOutput) => {
     const output = new Channel<ArrayBuffer | number[]>((data) => onOutput(new Uint8Array(data)));
     return invoke('terminal_open', { id, repo, cols, rows, output });

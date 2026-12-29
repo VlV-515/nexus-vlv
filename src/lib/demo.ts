@@ -259,6 +259,15 @@ export const demo: Api = {
   setMenuLanguage: async () => {},
   loginItem: async () => login,
   setLoginItem: async (on) => (login = on ? 'on' : 'off'),
+  checkUpdate: async () => (params.has('update') ? { version: '9.0.0', notes: '## New\n\n- **Fictional feature:** only to see this window.' } : null),
+  async downloadUpdate(progress) {
+    for (let n = 0; n <= 100; n += 10) {
+      progress(n);
+      await wait(80);
+    }
+    if (params.has('fail')) throw { code: 'update_network', detail: 'Download request failed with status: 503' };
+  },
+  installUpdate: async () => {},
   async openTerminal(id, repo, _cols, _rows, output) {
     const session = { repo: repo === null ? HOME : of(repo), output, busy: false };
     terminals.set(id, session);

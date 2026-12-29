@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Signs dist/Nexus vlv.app as an update and writes dist/latest.json, which installed apps read.
+set -euo pipefail
+
+APP_BUNDLE_NAME="Nexus vlv"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DIST_DIR="$ROOT_DIR/dist"
+CONFIG="$ROOT_DIR/src-tauri/tauri.conf.json"
+KEY="${TAURI_SIGNING_PRIVATE_KEY_PATH:-$HOME/.tauri/nexus-vlv.key}"
+VERSION="$(node -p "require('$ROOT_DIR/package.json').version")"
+PACKAGE="Nexus-vlv-$VERSION-macos-$(uname -m).app.tar.gz"
+NOTES="$ROOT_DIR/.github/release-notes/v$VERSION.md"
+PLIST="$DIST_DIR/$APP_BUNDLE_NAME.app/Contents/Info.plist"
+
+PUBKEY="$(node -p "require('$CONFIG').plugins.updater.pubkey")"
+if [[ -z "$PUBKEY" || ! -f "$KEY" ]]; then
+  echo "There is no key to sign updates. See docs/release.md" >&2
+  exit 1
+fi
+# Signed with another key, every installed app would refuse this version.
+if [[ "$(tr -d '[:space:]' < "$KEY.pub")" != "$PUBKEY" ]]; then
+  echo "$KEY.pub is not the key in tauri.conf.json" >&2
+  exit 1
+fi
+if [[ ! -f "$NOTES" ]]; then
+  echo "Write the notes first: $NOTES" >&2
+  exit 1
+fi
+if [[ "$(plutil -extract CFBundleShortVersionString raw "$PLIST")" != "$VERSION" ]]; then
+  echo "dist has another version. Run scripts/package-release.sh" >&2
+  exit 1
+fi
+
+cd "$DIST_DIR"
+rm -f "$PACKAGE" "$PACKAGE.sig" latest.json
+# Without this, tar adds files that break the signature of the app.
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$PACKAGE" "$APP_BUNDLE_NAME.app"
+
+# Asks for the password of the key, unless it is in TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+(cd "$ROOT_DIR" && npx tauri signer sign --private-key-path "$KEY" --app-version "$VERSION" "$DIST_DIR/$PACKAGE")
+
+node - "$CONFIG" "$NOTES" "$VERSION" "$PACKAGE" <<'JS'
+const fs = require('node:fs');
+const [config, notes, version, file] = process.argv.slice(2);
+const [endpoint] = JSON.parse(fs.readFileSync(config, 'utf8')).plugins.updater.endpoints;
+const url = endpoint.replace('/latest/download/latest.json', `/download/v${version}/${file}`);
+if (url === endpoint) throw new Error('Unexpected endpoint in tauri.conf.json');
+// Only what is new: the requirements and the steps to install are for a manual download.
+const text = fs.readFileSync(notes, 'utf8').split(/^## Requirements/m)[0].replace(/^# .*\n+/, '').trim();
+const target = `darwin-${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}`;
+const signature = fs.readFileSync(`${file}.sig`, 'utf8').trim();
+const release = { version, notes: text, pub_date: new Date().toISOString(), platforms: { [target]: { signature, url } } };
+fs.writeFileSync('latest.json', `${JSON.stringify(release, null, 2)}\n`);
+JS
+
+echo "Created $DIST_DIR/$PACKAGE"
+echo "Created $DIST_DIR/latest.json"

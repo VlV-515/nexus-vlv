@@ -20,7 +20,7 @@ If `cargo` is not found right after installing Rust, open a new terminal or run
 | `npm run tauri dev` | Opens the real app. Reloads the interface and rebuilds Rust on save. |
 | `npm run dev` | Serves only the interface at `http://127.0.0.1:1420`, with fictional repositories. |
 
-The browser version accepts `?lang=es`, `?theme=light`, `?conflict`, `?empty` and `?fail`.
+The browser version accepts `?lang=es`, `?theme=light`, `?conflict`, `?update`, `?empty` and `?fail`.
 
 To try the app without touching your own tabs and settings:
 
@@ -49,6 +49,7 @@ cargo test --manifest-path src-tauri/Cargo.toml -- --ignored
 | --- | --- |
 | `./scripts/package-app.sh` | `dist/Nexus vlv.app` |
 | `./scripts/package-release.sh` | The app, a zip and its checksum in `dist/` |
+| `./scripts/package-update.sh` | The signed update of that app and `latest.json`, in `dist/` |
 | `./scripts/prepare-sourceforge-release.sh` | `dist/sourceforge/vX.Y.Z/`. Uploads nothing. |
 | `./scripts/publish-sourceforge.sh USERNAME` | Uploads that folder to SourceForge |
 

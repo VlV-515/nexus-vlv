@@ -28,12 +28,24 @@ dist/Nexus-vlv-1.1.0-macos-arm64-unsigned.zip
 dist/Nexus-vlv-1.1.0-macos-arm64-unsigned.zip.sha256
 ```
 
+Then sign the update for the apps already installed. It asks for the password of the key:
+
+```sh
+./scripts/package-update.sh
+```
+
+```text
+dist/Nexus-vlv-1.1.0-macos-arm64.app.tar.gz
+dist/latest.json
+```
+
 ## 3. Publish in GitHub
 
 ```sh
 git tag -a v1.1.0 -m "v1.1.0"
 git push origin main v1.1.0
 gh release create v1.1.0 dist/Nexus-vlv-1.1.0-macos-arm64-unsigned.zip* \
+  dist/Nexus-vlv-1.1.0-macos-arm64.app.tar.gz dist/latest.json \
   --title "Nexus vlv v1.1.0" \
   --notes-file .github/release-notes/v1.1.0.md
 ```
@@ -50,6 +62,27 @@ Prepare the files and upload them, over SSH or from the **Files** page:
 ./scripts/prepare-sourceforge-release.sh
 ./scripts/publish-sourceforge.sh YOUR_SOURCEFORGE_USERNAME
 ```
+
+Installed apps read `latest.json` from the release marked as latest, so a release without
+it leaves them without updates. Drafts and prereleases are not offered.
+
+## Key for updates
+
+Create it once, outside the repository, with a password:
+
+```sh
+mkdir -p ~/.tauri
+npx tauri signer generate -w ~/.tauri/nexus-vlv.key
+```
+
+Copy the content of `~/.tauri/nexus-vlv.key.pub` to `plugins.updater.pubkey` in
+`src-tauri/tauri.conf.json`. That half is public.
+
+**Keep a copy of `nexus-vlv.key` and its password somewhere safe, and never publish them.**
+Without them no installed app can be updated again, and anyone who has them can sign updates.
+The first version with a key is installed by hand; the next ones arrive on their own.
+
+To use another file, set `TAURI_SIGNING_PRIVATE_KEY_PATH`.
 
 ## Signing
 

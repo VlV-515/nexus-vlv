@@ -216,10 +216,26 @@ Hiding the panel leaves its tabs at the bottom of the window.
   macOS keeps that second one, and may ask you to allow it in **System Settings >
   General > Login Items**. After replacing the app with a new build you may have to
   turn it on again.
+- **Look for updates**, also in **General** (on by default): on opening the app and every 6
+  hours it asks GitHub for the last release. See [Updates](#updates).
 - **Theme:** color of the app, text size and color of the code. The last one changes
   the editor and the comparisons; Ayu, the default, follows the color of the app.
 - **Git:** automatic fetch (off by default, and only for the repositories in the open
   tab).
+
+## Updates
+
+When there is a new version, a button appears at the top right. It shows what is new, and
+nothing is downloaded or installed until you choose **Update and restart**. Before
+restarting, the app asks about unsaved files and running terminals. If you close that window
+during the download, the button waits for you.
+
+The app menu has **Check for updates**, which works even if the automatic one is off. Only
+updates signed by the author are installed.
+
+After an update macOS may ask again for access to your folders, and you may have to turn on
+again opening the app with the Mac. If the app cannot replace itself, move it to
+`/Applications` or download the new version by hand.
 
 ## Shortcuts
 

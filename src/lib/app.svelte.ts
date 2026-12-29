@@ -49,6 +49,14 @@ export interface OpenDiff {
   message: string;
 }
 
+/** New version of the app. */
+export interface AppUpdate {
+  version: string;
+  notes: string;
+  phase: 'found' | 'downloading' | 'ready' | 'installing';
+  percent: number;
+}
+
 /** File in conflict being resolved. */
 export interface OpenMerge {
   repo: string;
@@ -98,7 +106,10 @@ class App {
   unsaved = $state.raw<Unsaved | null>(null);
   /** Files saved from the editor, so that an open comparison is read again. */
   saves = $state(0);
-  dialog = $state<'settings' | 'about' | null>(null);
+  dialog = $state<'settings' | 'about' | 'update' | null>(null);
+  update = $state<AppUpdate | null>(null);
+  /** Looking for a new version because the user asked. */
+  checking = $state(false);
   branchPicker = $state<string | null>(null);
   /** Repository being published on GitHub. */
   publishing = $state<string | null>(null);
@@ -192,6 +203,51 @@ class App {
 
   async quit() {
     if (await this.prepareToClose()) await api.quit();
+  }
+
+  // ---- New versions
+
+  /** Looks for a new version. On its own it says nothing unless there is one. */
+  async checkUpdate(asked = false) {
+    // One already on its way is not looked for again.
+    if (this.checking || (this.update && this.update.phase !== 'found')) {
+      if (asked && this.update) this.dialog = 'update';
+      return;
+    }
+    this.checking = asked;
+    try {
+      const found = await api.checkUpdate();
+      // Started while it was looking.
+      if (this.update && this.update.phase !== 'found') return;
+      this.update = found && { ...found, phase: 'found', percent: 0 };
+      if (asked && found) this.dialog = 'update';
+      else if (asked) this.notify(t('updateNone'));
+    } catch (error) {
+      if (asked) this.fail(error);
+    } finally {
+      if (asked) this.checking = false;
+    }
+  }
+
+  /** Downloads the new version and, once unsaved files and terminals are settled, replaces the app. */
+  async installUpdate() {
+    const update = this.update;
+    if (!update || update.phase === 'downloading' || update.phase === 'installing') return;
+    try {
+      if (update.phase === 'found') {
+        Object.assign(update, { phase: 'downloading', percent: 0 });
+        await api.downloadUpdate((percent) => (update.percent = percent));
+        update.phase = 'ready';
+        // Closed meanwhile: restarting now would be a surprise, so the button waits.
+        if (this.dialog !== 'update') return;
+      }
+      update.phase = 'installing';
+      if (await this.prepareToClose()) await api.installUpdate();
+      else update.phase = 'ready';
+    } catch (error) {
+      update.phase = (update.phase as AppUpdate['phase']) === 'downloading' ? 'found' : 'ready';
+      this.fail(error);
+    }
   }
 
   // ---- Messages

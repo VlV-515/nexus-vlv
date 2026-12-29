@@ -63,6 +63,12 @@
         {#if login === 'approval'}<p class="muted">{t('loginApproval')}</p>{/if}
         {#if loginError}<p class="wrong" role="alert">{loginError}</p>{/if}
       </div>
+      <label for="update">{t('autoUpdate')}</label>
+      <div>
+        <input id="update" type="checkbox" bind:checked={app.settings.autoUpdate} />
+        <p class="muted">{t('autoUpdateNote')}</p>
+        <button class="look" disabled={app.checking} onclick={() => void app.checkUpdate(true)}>{t(app.checking ? 'updateChecking' : 'updateCheck')}</button>
+      </div>
     {:else if tab === 'theme'}
       <label for="theme">{t('appColor')}</label>
       <select id="theme" class="field" bind:value={app.settings.theme}>
@@ -112,6 +118,7 @@
   input[type='checkbox'] { width: 16px; height: 16px; margin: 0; vertical-align: middle; }
   output { width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
   p { margin-top: 5px; font-size: 0.95em; }
+  .look { margin-top: 8px; border: 1px solid var(--line); padding: 4px 11px; }
   .wrong { color: var(--danger); }
   fieldset { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; }
   legend { padding: 0; }
