@@ -44,9 +44,11 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 - **It finds everything.** Nested repositories are listed even when their parent ignores them.
 - **Git at a glance.** Staged files, changes, commits waiting to be pushed and commits already on the remote, for every repository side by side. Files can be a list or a tree.
 - **Real diffs.** Side by side, with syntax colors, for a file or a whole commit.
+- **Conflicts, side by side.** The incoming and the current version next to each other, with the result below. Accept one, the other or both, or write your own.
 - **Quick edits.** Open the files of any repository, change that one word and save. Go is formatted with `gofmt` and the web with the repository's own Prettier, only when you ask.
 - **A terminal in each card.** Start the API, the database and the client in one place, and leave them running while you change tabs. Need one outside any repository? Press `⌘J`. `⌃⌘J` opens the one in the card you are using.
 - **Small and private.** The app is about 7 MB. It uses the Git you already have, needs no account and sends no telemetry.
+- **Updates itself, if you accept.** Signed versions only, and never without a click.
 
 ![Side-by-side diff of a Go file](docs/images/diff.png)
 
@@ -104,6 +106,12 @@ For Macs with Apple silicon (M1 or later) and macOS 13 or later:
 You also need Git, which comes with the Xcode Command Line Tools (`xcode-select --install`).
 
 Every version, with its notes and checksum, is in [GitHub Releases](https://github.com/VlV-515/nexus-vlv/releases), with a mirror in [SourceForge](https://sourceforge.net/projects/nexus-vlv/). On an Intel Mac, build it yourself.
+
+### Updates
+
+On opening, and every 6 hours, the app asks GitHub for the last release. When there is a new one, a button appears at the top right. Nothing is downloaded or installed until you choose **Update and restart**, and only versions signed by the author are accepted. The request has nothing about you or your repositories, though GitHub sees your IP address, like any site. You can turn the automatic check off in **Settings > General**.
+
+Versions before 1.2.0 do not have this: download the new one once.
 
 ### Build it yourself
 
