@@ -17,7 +17,7 @@ REMOTE="$SOURCEFORGE_USERNAME@frs.sourceforge.net"
 
 "$ROOT_DIR/scripts/prepare-sourceforge-release.sh"
 
-ssh "$REMOTE" "mkdir -p '$REMOTE_DIR'"
+# The server only lets files be copied, so rsync creates the folder of the version.
 rsync -avP -e ssh "$ROOT_DIR/dist/sourceforge/$TAG/" "$REMOTE:$REMOTE_DIR/"
 
 echo "Published: https://sourceforge.net/projects/$SOURCEFORGE_PROJECT/files/$TAG/"
