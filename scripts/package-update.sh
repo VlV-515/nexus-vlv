@@ -10,10 +10,10 @@ KEY="${TAURI_SIGNING_PRIVATE_KEY_PATH:-$HOME/.tauri/nexus-vlv.key}"
 VERSION="$(node -p "require('$ROOT_DIR/package.json').version")"
 PACKAGE="Nexus-vlv-$VERSION-macos-$(uname -m).app.tar.gz"
 NOTES="$ROOT_DIR/.github/release-notes/v$VERSION.md"
-PLIST="$DIST_DIR/$APP_BUNDLE_NAME.app/Contents/Info.plist"
+APP_DIR="$DIST_DIR/$APP_BUNDLE_NAME.app"
 
 PUBKEY="$(node -p "require('$CONFIG').plugins.updater.pubkey")"
-if [[ -z "$PUBKEY" || ! -f "$KEY" ]]; then
+if [[ -z "$PUBKEY" || ! -f "$KEY" || ! -f "$KEY.pub" ]]; then
   echo "There is no key to sign updates. See docs/release.md" >&2
   exit 1
 fi
@@ -26,8 +26,14 @@ if [[ ! -f "$NOTES" ]]; then
   echo "Write the notes first: $NOTES" >&2
   exit 1
 fi
-if [[ "$(plutil -extract CFBundleShortVersionString raw "$PLIST")" != "$VERSION" ]]; then
+if [[ "$(plutil -extract CFBundleShortVersionString raw "$APP_DIR/Contents/Info.plist")" != "$VERSION" ]]; then
   echo "dist has another version. Run scripts/package-release.sh" >&2
+  exit 1
+fi
+codesign --verify --deep --strict "$APP_DIR"
+# An ad-hoc signature is new in every build, so macOS would ask everyone for permissions again.
+if [[ "$(codesign -d -r- "$APP_DIR" 2>/dev/null)" != *certificate* ]]; then
+  echo "The app is not signed with a certificate. Run scripts/local-certificate.sh and package it again" >&2
   exit 1
 fi
 

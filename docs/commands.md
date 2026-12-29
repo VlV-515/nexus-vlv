@@ -47,6 +47,7 @@ cargo test --manifest-path src-tauri/Cargo.toml -- --ignored
 
 | Command | Result |
 | --- | --- |
+| `./scripts/local-certificate.sh` | Once per Mac: the certificate that signs the app. See [release.md](release.md#signing) |
 | `./scripts/package-app.sh` | `dist/Nexus vlv.app` |
 | `./scripts/package-release.sh` | The app, a zip and its checksum in `dist/` |
 | `./scripts/package-update.sh` | The signed update of that app and `latest.json`, in `dist/` |

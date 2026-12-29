@@ -233,8 +233,9 @@ during the download, the button waits for you.
 The app menu has **Check for updates**, which works even if the automatic one is off. Only
 updates signed by the author are installed.
 
-After an update macOS may ask again for access to your folders, and you may have to turn on
-again opening the app with the Mac. If the app cannot replace itself, move it to
+The update from 1.2.0 changes the signature of the app, so macOS may ask one last time for
+access to your folders, and you may have to turn on again opening the app with the Mac.
+Later updates have the same signature. If the app cannot replace itself, move it to
 `/Applications` or download the new version by hand.
 
 ## Shortcuts

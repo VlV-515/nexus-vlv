@@ -50,6 +50,9 @@ gh release create v1.2.0 dist/Nexus-vlv-1.2.0-macos-arm64-unsigned.zip* \
   --notes-file .github/release-notes/v1.2.0.md
 ```
 
+Installed apps read `latest.json` from the release marked as latest, so a release without
+it leaves them without updates. Drafts and prereleases are not offered.
+
 ## 4. Mirror in SourceForge
 
 Create the project once, at <https://sourceforge.net/create/>, with the URL name
@@ -62,9 +65,6 @@ Prepare the files and upload them, over SSH or from the **Files** page:
 ./scripts/prepare-sourceforge-release.sh
 ./scripts/publish-sourceforge.sh YOUR_SOURCEFORGE_USERNAME
 ```
-
-Installed apps read `latest.json` from the release marked as latest, so a release without
-it leaves them without updates. Drafts and prereleases are not offered.
 
 ## Key for updates
 
@@ -86,8 +86,27 @@ To use another file, set `TAURI_SIGNING_PRIVATE_KEY_PATH`.
 
 ## Signing
 
-Without configuration the app is ad-hoc signed, and macOS warns on first launch.
-With a paid Apple Developer membership and a Developer ID Application certificate:
+macOS ties the access to protected folders, and opening the app with the Mac, to the
+signature. Without a certificate every build is another app, so create one once, only for
+this Mac:
+
+```sh
+./scripts/local-certificate.sh
+```
+
+`package-app.sh` uses it from then on. The change from a build without it asks one last
+time. To check a build, compare this line with the one of the installed app. It must have
+the same `certificate leaf`:
+
+```sh
+codesign -d -r- "dist/Nexus vlv.app"
+```
+
+**Do not delete `Nexus vlv local` from Keychain Access.** A new certificate is another
+signature. Its key cannot be exported, so releases always come from this Mac. It lasts ten
+years. `package-update.sh` refuses an app without a certificate.
+
+macOS still warns on first launch. With a paid Apple Developer membership and a Developer ID Application certificate:
 
 ```sh
 CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/package-release.sh
