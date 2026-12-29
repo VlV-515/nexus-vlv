@@ -380,6 +380,16 @@ export function textChange(from: string, to: string): [number, number, string] |
   return [start, from.length - tail, to.slice(start, to.length - tail)];
 }
 
+/** Text of the message box after reading what Git prepared for the next commit.
+ *  Anything the user wrote, or erased, stays as it is. */
+export function nextMessage(written: string, before: string | null, now: string | null): string {
+  if (now === before) return written;
+  return !written.trim() || written === before ? (now ?? '') : written;
+}
+
+/** Whether there is something to commit. A merge can end without changes of its own. */
+export const canCommit = (status: Status) => status.staged.length > 0 || (status.operation === 'merge' && !status.conflicts.length);
+
 /** Name suggested on GitHub for a folder, with only what GitHub accepts. */
 export function githubName(path: string): string {
   const folder = path.split('/').pop() ?? '';

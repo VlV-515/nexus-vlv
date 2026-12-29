@@ -150,6 +150,55 @@ fn conflict_is_listed_and_resolved_by_staging() {
 }
 
 #[test]
+fn keeps_the_message_git_prepared() {
+    let s = Sandbox::with_remote();
+    let run = |args: &[&str]| std::process::Command::new("git").args(args).current_dir(&s.repo).output().unwrap();
+    let message = || status(&s.repo).unwrap().message;
+    git(&s.repo, &["switch", "-q", "-c", "side"]);
+    s.commit("b.txt", "b\n", "feat: add b\n\n#12 is part of the message");
+    git(&s.repo, &["switch", "-q", "main"]);
+    assert_eq!(message(), None);
+
+    git(&s.repo, &["cherry-pick", "-n", "side"]);
+    let expected = "feat: add b\n\n#12 is part of the message";
+    assert_eq!(message().as_deref(), Some(expected));
+    actions::commit(&s.repo, expected).unwrap();
+    assert_eq!(message(), None);
+
+    git(&s.repo, &["revert", "-n", "HEAD"]);
+    let st = status(&s.repo).unwrap();
+    assert!(st.message.unwrap().starts_with("Revert \"feat: add b\""));
+    git(&s.repo, &["revert", "--abort"]);
+    assert_eq!(message(), None);
+
+    s.commit("a.txt", "main\n", "main");
+    git(&s.repo, &["switch", "-q", "side"]);
+    s.commit("a.txt", "side\n", "side");
+    git(&s.repo, &["switch", "-q", "main"]);
+    for cleanup in ["default", "scissors"] {
+        git(&s.repo, &["config", "commit.cleanup", cleanup]);
+        assert!(!run(&["merge", "side"]).status.success());
+        assert_eq!(message().as_deref(), Some("Merge branch 'side'"), "{cleanup}");
+        git(&s.repo, &["merge", "--abort"]);
+    }
+    git(&s.repo, &["config", "--unset", "commit.cleanup"]);
+
+    // Resolved as it was on this side: nothing is staged, and the merge is still committed.
+    assert!(!run(&["merge", "side"]).status.success());
+    s.write("a.txt", "main\n");
+    actions::stage(&s.repo, &paths(&["a.txt"])).unwrap();
+    let st = status(&s.repo).unwrap();
+    assert_eq!((st.staged.len(), st.operation), (0, Some("merge")));
+    actions::commit(&s.repo, &st.message.unwrap()).unwrap();
+    assert_eq!(git(&s.repo, &["log", "-1", "--format=%s %P"]).split(' ').count(), 5);
+    assert_eq!(status(&s.repo).unwrap().operation, None);
+
+    git(&s.repo, &["switch", "-q", "-c", "squash", "main~2"]);
+    git(&s.repo, &["merge", "-q", "--squash", "main"]);
+    assert!(message().unwrap().starts_with("Squashed commit"));
+}
+
+#[test]
 fn rename_and_diff_sources() {
     let s = Sandbox::with_remote();
     let first = git(&s.repo, &["rev-parse", "HEAD"]);

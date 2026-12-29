@@ -14,6 +14,8 @@ export interface Status {
   behind: number;
   hasRemote: boolean;
   operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | null;
+  /** What Git left written for the next commit, as a merge or `cherry-pick -n` does. */
+  message: string | null;
   lastCommit: number;
   staged: FileChange[];
   changes: FileChange[];

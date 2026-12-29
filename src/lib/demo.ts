@@ -156,6 +156,7 @@ export const demo: Api = {
       behind: r.behind,
       hasRemote: !r.local,
       operation: null,
+      message: null,
       lastCommit: (r.unpushed[0] ?? r.pushed[0]).time,
       staged: r.staged,
       changes: r.changes,

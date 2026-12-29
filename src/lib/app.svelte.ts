@@ -4,7 +4,7 @@ import { planSync, runGroups, type BatchAction, type Plan } from './batch';
 import { language, messages, t, type Key } from './i18n.svelte';
 import { terminals } from './terminals.svelte';
 import type { AppError, CardLayout, Commit, CommitDetail, DiffSource, FileChange, FoundRepo, Layout, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
-import { DEFAULT_SETTINGS, freeColor, inOrder, moveTo, newCard, newId, newTab, placeOf, PROJECT_COLORS, projectOf, repoName, restore, sortRepos } from './workspace';
+import { canCommit, DEFAULT_SETTINGS, freeColor, inOrder, moveTo, newCard, newId, newTab, nextMessage, placeOf, PROJECT_COLORS, projectOf, repoName, restore, sortRepos } from './workspace';
 
 const PAGE = 20;
 
@@ -386,7 +386,9 @@ class App {
     this.#register(path);
     const repo = this.repos[path];
     try {
-      repo.status = await api.status(path);
+      const status = await api.status(path);
+      repo.message = nextMessage(repo.message, repo.status?.message ?? null, status.message);
+      repo.status = status;
       repo.error = undefined;
     } catch (error) {
       repo.error = asError(error);
@@ -538,7 +540,7 @@ class App {
   async commit(path: string) {
     const repo = this.repos[path];
     const message = repo.message;
-    if (!message.trim() || !repo.status?.staged.length) return;
+    if (!message.trim() || !repo.status || !canCommit(repo.status)) return;
     if (await this.run(path, 'commit', () => api.commit(path, message))) {
       if (repo.message === message) repo.message = '';
       this.notify(t('commitDone', { name: this.name(path) }));

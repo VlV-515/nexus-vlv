@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drawing, iconName } from './file-icons';
 import { messages } from './i18n.svelte';
-import { changeRows, columnsFor, fileMarks, fillColumns, fillGrid, freeColor, githubName, inOrder, matchFiles, moveTo, placeOf, projectOf, repoName, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
+import { changeRows, columnsFor, fileMarks, fillColumns, fillGrid, freeColor, githubName, inOrder, matchFiles, moveTo, nextMessage, placeOf, projectOf, repoName, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
 
 const info: Record<string, SortInfo> = {
   a: { name: 'orders', project: 1, branch: 'TASK-10', changes: 0, lastCommit: 30 },
@@ -9,6 +9,20 @@ const info: Record<string, SortInfo> = {
   c: { name: 'docker', project: 0, branch: 'develop', changes: 4, lastCommit: 20 },
 };
 const sorted = (sort: Parameters<typeof sortRepos>[1]) => sortRepos(['a', 'b', 'c'], sort, (p) => info[p]).join('');
+
+describe('message prepared by Git', () => {
+  it('fills the box and leaves with its commit', () => {
+    expect(nextMessage('', null, "Merge branch 'side'")).toBe("Merge branch 'side'");
+    expect(nextMessage("Merge branch 'side'", "Merge branch 'side'", null)).toBe('');
+    expect(nextMessage('Revert a', 'Revert a', 'Revert b')).toBe('Revert b');
+  });
+  it('never touches what the user wrote or erased', () => {
+    expect(nextMessage('mine', null, 'Revert a')).toBe('mine');
+    expect(nextMessage('Revert a, edited', 'Revert a', null)).toBe('Revert a, edited');
+    expect(nextMessage('', 'Revert a', 'Revert a')).toBe('');
+    expect(nextMessage('mine', null, null)).toBe('mine');
+  });
+});
 
 describe('card order', () => {
   it('covers every mode', () => {

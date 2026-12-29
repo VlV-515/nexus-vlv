@@ -69,6 +69,9 @@ its changes are the same in all of them.
   every file.
 - Write the message at the top of the card and press `⌘Enter` to commit what is
   staged.
+- After a merge with conflicts, `merge --no-commit`, `merge --squash`, `cherry-pick -n` or
+  `revert -n` in the terminal, the message Git prepared appears in the box. What you had
+  already written there stays.
 - The curved arrow discards changes, always after asking:
   - A tracked file goes back to its staged or last committed version. **This
     cannot be undone.**

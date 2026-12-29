@@ -1,7 +1,8 @@
 use super::runner;
 use crate::error::Result;
 use serde::Serialize;
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -37,6 +38,8 @@ pub struct Status {
     pub has_remote: bool,
     /// merge, rebase, cherry-pick or revert in progress.
     pub operation: Option<&'static str>,
+    /// What Git left written for the next commit, as a merge or `cherry-pick -n` does.
+    pub message: Option<String>,
     pub last_commit: i64,
     pub staged: Vec<FileChange>,
     pub changes: Vec<FileChange>,
@@ -58,14 +61,44 @@ pub fn status(repo: &Path) -> Result<Status> {
         let time = runner::read(repo, &["log", "-1", "--no-show-signature", "--format=%ct"])?;
         status.last_commit = time.text().trim().parse().unwrap_or(0);
     }
-    status.operation = operation(repo)?;
+    let git_dir = runner::read_ok(repo, &["rev-parse", "--absolute-git-dir"])?.text();
+    let git_dir = PathBuf::from(git_dir.trim_end_matches('\n'));
+    status.operation = operation(&git_dir);
+    // Without anything to commit, the message is a leftover of work already discarded.
+    let pending = !(status.staged.is_empty() && status.changes.is_empty() && status.conflicts.is_empty());
+    if pending || status.operation.is_some() {
+        status.message = ["MERGE_MSG", "SQUASH_MSG"]
+            .into_iter()
+            .filter_map(|file| fs::read(git_dir.join(file)).ok())
+            .map(|bytes| without_hints(&String::from_utf8_lossy(&bytes)))
+            .find(|message| !message.is_empty());
+    }
     Ok(status)
 }
 
-fn operation(repo: &Path) -> Result<Option<&'static str>> {
-    let git_dir = runner::read_ok(repo, &["rev-parse", "--absolute-git-dir"])?.text();
-    let git_dir = Path::new(git_dir.trim_end_matches('\n'));
-    Ok([
+/// Removes the list of conflicts that Git adds at the end as comments. Only that: a message
+/// can have lines of its own that start with `#`.
+fn without_hints(message: &str) -> String {
+    let lines: Vec<&str> = message.lines().collect();
+    let end = lines
+        .iter()
+        .enumerate()
+        .rev()
+        .find_map(|(i, line)| {
+            let mark = line.strip_suffix(" Conflicts:").filter(|m| !m.is_empty() && !m.contains(' '))?;
+            if !lines[i..].iter().all(|l| l.is_empty() || l.starts_with(mark)) {
+                return None;
+            }
+            // With `commit.cleanup=scissors` the list goes under a cut line.
+            let cut = format!("{mark} ------------------------ >8 ------------------------");
+            Some(lines[..i].iter().position(|l| **l == cut).unwrap_or(i))
+        })
+        .unwrap_or(lines.len());
+    lines[..end].join("\n").trim().to_string()
+}
+
+fn operation(git_dir: &Path) -> Option<&'static str> {
+    [
         ("rebase-merge", "rebase"),
         ("rebase-apply", "rebase"),
         ("MERGE_HEAD", "merge"),
@@ -74,7 +107,7 @@ fn operation(repo: &Path) -> Result<Option<&'static str>> {
     ]
     .into_iter()
     .find(|(file, _)| git_dir.join(file).exists())
-    .map(|(_, name)| name))
+    .map(|(_, name)| name)
 }
 
 pub fn kind(code: u8) -> Kind {
