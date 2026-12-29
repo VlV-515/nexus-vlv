@@ -97,7 +97,7 @@ The app is dark or light, or follows the system. Your code can have its own colo
 
 For Macs with Apple silicon (M1 or later) and macOS 13 or later:
 
-1. **[Download Nexus vlv 1.2.0](https://github.com/VlV-515/nexus-vlv/releases/download/v1.2.0/Nexus-vlv-1.2.0-macos-arm64-unsigned.zip)** and unzip it.
+1. **[Download Nexus vlv 1.2.1](https://github.com/VlV-515/nexus-vlv/releases/download/v1.2.1/Nexus-vlv-1.2.1-macos-arm64-unsigned.zip)** and unzip it.
 2. Move `Nexus vlv.app` to **Applications**.
 3. Open it. The app is not notarized by Apple, so macOS blocks the first launch. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. On macOS 13 and 14 you can also right-click the app and choose **Open**.
 

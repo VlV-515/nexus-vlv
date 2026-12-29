@@ -24,8 +24,8 @@ It creates, for the processor of the Mac that builds it:
 
 ```text
 dist/Nexus vlv.app
-dist/Nexus-vlv-1.2.0-macos-arm64-unsigned.zip
-dist/Nexus-vlv-1.2.0-macos-arm64-unsigned.zip.sha256
+dist/Nexus-vlv-1.2.1-macos-arm64-unsigned.zip
+dist/Nexus-vlv-1.2.1-macos-arm64-unsigned.zip.sha256
 ```
 
 Then sign the update for the apps already installed. It asks for the password of the key:
@@ -35,19 +35,19 @@ Then sign the update for the apps already installed. It asks for the password of
 ```
 
 ```text
-dist/Nexus-vlv-1.2.0-macos-arm64.app.tar.gz
+dist/Nexus-vlv-1.2.1-macos-arm64.app.tar.gz
 dist/latest.json
 ```
 
 ## 3. Publish in GitHub
 
 ```sh
-git tag -a v1.2.0 -m "v1.2.0"
-git push origin main v1.2.0
-gh release create v1.2.0 dist/Nexus-vlv-1.2.0-macos-arm64-unsigned.zip* \
-  dist/Nexus-vlv-1.2.0-macos-arm64.app.tar.gz dist/latest.json \
-  --title "Nexus vlv v1.2.0" \
-  --notes-file .github/release-notes/v1.2.0.md
+git tag -a v1.2.1 -m "v1.2.1"
+git push origin main v1.2.1
+gh release create v1.2.1 dist/Nexus-vlv-1.2.1-macos-arm64-unsigned.zip* \
+  dist/Nexus-vlv-1.2.1-macos-arm64.app.tar.gz dist/latest.json \
+  --title "Nexus vlv v1.2.1" \
+  --notes-file .github/release-notes/v1.2.1.md
 ```
 
 Installed apps read `latest.json` from the release marked as latest, so a release without
