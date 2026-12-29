@@ -17,7 +17,15 @@ REMOTE="$SOURCEFORGE_USERNAME@frs.sourceforge.net"
 
 "$ROOT_DIR/scripts/prepare-sourceforge-release.sh"
 
-# The server only lets files be copied, so rsync creates the folder of the version.
-rsync -avP -e ssh "$ROOT_DIR/dist/sourceforge/$TAG/" "$REMOTE:$REMOTE_DIR/"
+# The server only lets files be copied, and refuses options that the rsync of macOS sends.
+# BatchMode goes first so that -b, which stops at the first error, can still ask for the password.
+# The folder may exist already, hence the dash.
+sftp -o BatchMode=no -b - "$REMOTE" <<EOF_SFTP
+-mkdir "$REMOTE_DIR"
+cd "$REMOTE_DIR"
+lcd "$ROOT_DIR/dist/sourceforge/$TAG"
+put *
+ls -l
+EOF_SFTP
 
 echo "Published: https://sourceforge.net/projects/$SOURCEFORGE_PROJECT/files/$TAG/"
