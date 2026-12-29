@@ -15,8 +15,6 @@ pub enum Source {
     Staged,
     /// Index against the file on disk.
     Worktree,
-    /// Our version against the file on disk, with its conflict markers.
-    Conflict,
     /// First parent against the commit.
     Commit { id: String, parent: Option<String> },
 }
@@ -40,7 +38,6 @@ pub fn load(repo: &Path, source: &Source, path: &str, from: Option<&str>) -> Res
     let (old, new) = match source {
         Source::Staged => (blob(repo, &format!("HEAD:{old_path}"))?, blob(repo, &format!(":0:{path}"))?),
         Source::Worktree => (blob(repo, &format!(":0:{old_path}"))?, disk(repo, path)?),
-        Source::Conflict => (blob(repo, &format!(":2:{path}"))?, disk(repo, path)?),
         Source::Commit { id, parent } => {
             log::valid_id(id)?;
             let old = match parent {
@@ -56,7 +53,7 @@ pub fn load(repo: &Path, source: &Source, path: &str, from: Option<&str>) -> Res
     Ok(Diff { old, new })
 }
 
-fn blob(repo: &Path, object: &str) -> Result<Side> {
+pub fn blob(repo: &Path, object: &str) -> Result<Side> {
     let id = runner::read(repo, &["rev-parse", "--verify", "--quiet", object])?;
     if !id.ok {
         return Ok(Side::default());

@@ -19,6 +19,7 @@ Svelte components ── lib/app.svelte.ts ── lib/api.ts
 | `commands.rs` | Thin commands: validate, call a module, return |
 | `git/runner.rs` | Runs the system `git`, with time limits and one write at a time per repository |
 | `git/{status,log,diff,branch,actions}.rs` | Read and change repositories |
+| `git/conflict.rs` | Reads both versions of a file in conflict, and resolves it with one of them |
 | `git/github.rs` | Creates a repository on GitHub with the user's GitHub CLI |
 | `files.rs` | Lists, reads, saves and formats the files of a repository |
 | `discovery.rs` | Finds repositories inside a project |
@@ -36,6 +37,7 @@ Svelte components ── lib/app.svelte.ts ── lib/api.ts
 | `lib/app.svelte.ts` | All shared state and every action |
 | `lib/workspace.ts` | Pure rules: order, tabs and saved state. Tested. |
 | `lib/batch.ts` | Pure rules for actions over several repositories. Tested. |
+| `lib/conflicts.ts` | Pure rules to find and resolve conflict markers. Tested. |
 | `lib/api.ts` | The only door to Rust |
 | `lib/demo.ts` | Fictional data for the browser. Not part of a release. |
 | `lib/i18n.svelte.ts` | Texts in English and Spanish |
@@ -88,6 +90,11 @@ opened with, and Rust refuses if the disk has another. The file is written in pl
 to keep its permissions and links, and paths are resolved first so that nothing
 outside the repository, or inside `.git`, is touched. What cannot be saved back byte
 by byte opens read only.
+
+**The markers on disk are the conflict.** The merge editor reads what Git wrote in the file
+instead of merging again, so it agrees with the user's Git settings and with what was already
+resolved elsewhere. Both versions come from the index and are only shown: the place of
+each conflict in them is found by its text and the lines around it.
 
 ## Saved data
 

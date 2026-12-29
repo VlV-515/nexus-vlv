@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod branch;
+pub mod conflict;
 pub mod diff;
 pub mod github;
 pub mod log;

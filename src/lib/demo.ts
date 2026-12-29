@@ -1,6 +1,6 @@
 /** Fictional repositories for browser development and screenshots. Never part of a release build. */
 import type { Api } from './api';
-import type { Branch, Commit, FileChange, FileDiff, FileKind, FolderEntry, LoginItem, LogPage, Status } from './types';
+import type { Branch, Commit, Conflict, FileChange, FileDiff, FileKind, FolderEntry, LoginItem, LogPage, Status } from './types';
 
 interface DemoRepo {
   name: string;
@@ -13,6 +13,8 @@ interface DemoRepo {
   behind: number;
   staged: FileChange[];
   changes: FileChange[];
+  /** Files in conflict of a merge in progress. */
+  conflicts?: FileChange[];
   unpushed: Commit[];
   pushed: Commit[];
   run: string;
@@ -107,6 +109,13 @@ const SAMPLE: Record<string, string> = {
   'src/app/shared/price-list.service.ts': 'export class PriceListService {}\n',
   'node_modules/lib/index.js': 'module.exports = {};\n',
 };
+const CONFLICT: Conflict = {
+  current: { exists: true, binary: false, large: false, text: 'package orders\n\nconst Limit = 50\n\nfunc Total(items []Item) int {\n\treturn sum(items)\n}\n\nfunc Name() string {\n\treturn "orders"\n}\n' },
+  incoming: { exists: true, binary: false, large: false, text: 'package orders\n\nconst Limit = 100\n\nfunc Total(items []Item) int {\n\tclean(items)\n\treturn sum(items) + delivery(items)\n}\n\nfunc Name() string {\n\treturn "orders"\n}\n' },
+  link: false,
+  submodule: false,
+};
+SAMPLE['internal/orders/limits.go'] = 'package orders\n\n<<<<<<< HEAD\nconst Limit = 50\n=======\nconst Limit = 100\n>>>>>>> develop\n\nfunc Total(items []Item) int {\n<<<<<<< HEAD\n\treturn sum(items)\n=======\n\tclean(items)\n\treturn sum(items) + delivery(items)\n>>>>>>> develop\n}\n\nfunc Name() string {\n\treturn "orders"\n}\n';
 let login: LoginItem = 'off';
 const written: Record<string, string> = {};
 const hidden = (path: string) => /^(\.env|node_modules)/.test(path);
@@ -128,6 +137,7 @@ const encode = (s: string) => new TextEncoder().encode(s);
 const prompt = (r: typeof HOME) => `\x1b[32m${r.name}\x1b[0m ${r.branch ? `\x1b[33m[${r.branch}]\x1b[0m ` : ''}`;
 
 const params = new URLSearchParams(location.search);
+if (params.has('conflict')) Object.assign(repos[`${BACK}/services/auth-service`], { conflicts: [file('internal/orders/limits.go', 'conflict'), file('internal/orders/orders.go', 'conflict')] });
 const start = {
   version: 1,
   projects: [
@@ -155,12 +165,12 @@ export const demo: Api = {
       ahead: r.unpushed.length,
       behind: r.behind,
       hasRemote: !r.local,
-      operation: null,
-      message: null,
+      operation: r.conflicts ? 'merge' : null,
+      message: r.conflicts ? "Merge branch 'develop' into TASK-101-price-list" : null,
       lastCommit: (r.unpushed[0] ?? r.pushed[0]).time,
       staged: r.staged,
       changes: r.changes,
-      conflicts: [],
+      conflicts: r.conflicts ?? [],
     };
     return structuredClone(status);
   },
@@ -175,6 +185,8 @@ export const demo: Api = {
     const side = (text: string, exists = true) => ({ exists, binary: false, large: false, text });
     return path.endsWith('price_list.go') ? { old: side('', false), new: side(NEW) } : { old: side(OLD), new: side(NEW) };
   },
+  loadConflict: async (_repo, path) => (path.endsWith('limits.go') ? CONFLICT : { ...CONFLICT, incoming: { exists: false, binary: false, large: false, text: '' } }),
+  takeVersion: async (repo, path) => move(of(repo).conflicts ?? [], of(repo).staged, [path]),
   async listFolders(_repo, folders) {
     const list = (folder: string): FolderEntry[] => {
       const inside = Object.keys(SAMPLE).filter((p) => !folder || p.startsWith(`${folder}/`)).map((p) => p.slice(folder ? folder.length + 1 : 0));
@@ -191,17 +203,20 @@ export const demo: Api = {
   async saveFile(repo, path, text, expected) {
     if (expected !== null && expected !== stampOf(sample(repo, path))) throw { code: 'file_changed', detail: path };
     written[`${repo}/${path}`] = text;
-    if (![...of(repo).changes, ...of(repo).staged].some((f) => f.path === path)) of(repo).changes.push(file(path, 'modified'));
+    if (![...of(repo).changes, ...of(repo).staged, ...(of(repo).conflicts ?? [])].some((f) => f.path === path)) of(repo).changes.push(file(path, 'modified'));
     return stampOf(text);
   },
   formatFile: async (_repo, _path, text) => `${text.replace(/[ \t]+$/gm, '').trimEnd()}\n`,
   openInCode: async () => {},
-  stage: async (repo, paths) => move(of(repo).changes, of(repo).staged, paths),
+  async stage(repo, paths) {
+    for (const list of [of(repo).changes, of(repo).conflicts ?? []]) move(list, of(repo).staged, paths);
+  },
   unstage: async (repo, paths) => move(of(repo).staged, of(repo).changes, paths),
   discard: async (repo, paths) => move(of(repo).changes, [], paths),
   async commit(repo, message) {
     of(repo).unpushed.unshift(commit(message.split('\n')[0], 0));
     of(repo).staged = [];
+    of(repo).conflicts = undefined;
   },
   async undoCommit(repo, id) {
     const r = of(repo);

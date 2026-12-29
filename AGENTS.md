@@ -35,6 +35,8 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
   text search, or creating, renaming and deleting files.
 - Actions over several repositories are only fetch, pull, push, and switching or creating
   a branch. Never commit or discard in several at once.
+- Conflicts that Git left can be resolved, one file at a time. The app does not start,
+  continue or abort merges, picks or rebases.
 - Out of scope for now: stash, merge and rebase. Ask before adding any of them, or before
   growing the editor.
 - Do not add company, ERP or workplace references. Examples, screenshots and tests

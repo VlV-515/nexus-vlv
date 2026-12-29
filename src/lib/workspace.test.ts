@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drawing, iconName } from './file-icons';
 import { messages } from './i18n.svelte';
-import { changeRows, columnsFor, fileMarks, fillColumns, fillGrid, freeColor, githubName, inOrder, matchFiles, moveTo, nextMessage, placeOf, projectOf, repoName, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
+import { canCommit, changeRows, columnsFor, fileMarks, fillColumns, fillGrid, freeColor, githubName, inOrder, matchFiles, moveTo, nextMessage, placeOf, projectOf, repoName, resizeFill, restore, sortRepos, textChange, treeRows, type SortInfo } from './workspace';
 
 const info: Record<string, SortInfo> = {
   a: { name: 'orders', project: 1, branch: 'TASK-10', changes: 0, lastCommit: 30 },
@@ -22,6 +22,12 @@ describe('message prepared by Git', () => {
     expect(nextMessage('', 'Revert a', 'Revert a')).toBe('');
     expect(nextMessage('mine', null, null)).toBe('mine');
   });
+});
+
+it('commits with something staged, or to finish a merge, but never with conflicts', () => {
+  const can = (staged: number, conflicts: number, operation: string | null) => canCommit({ staged: Array(staged), conflicts: Array(conflicts), operation } as unknown as Parameters<typeof canCommit>[0]);
+  expect([can(1, 0, null), can(0, 0, 'merge')]).toEqual([true, true]);
+  expect([can(0, 0, null), can(0, 0, 'revert'), can(1, 1, 'merge')]).toEqual([false, false, false]);
 });
 
 describe('card order', () => {

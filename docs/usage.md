@@ -144,6 +144,28 @@ closes the window. Binary files and files over 2 MB are not shown.
 comparison is updated when you save. The icon next to each file in the list does the
 same. From a commit it also opens the file as it is now, not as it was then.
 
+## Conflicts
+
+When a merge, pull, cherry-pick, revert or rebase stops, its files are listed in
+**Conflicts**. Click one to resolve it:
+
+- Above are both versions, only to read: **incoming** on the left, what is being brought,
+  and **current** on the right, what the branch had. In a rebase, current is the branch you
+  are moving onto, and incoming is your commit.
+- Below is the **result**, which is the file on disk. Accept the incoming version, the
+  current one or both in each conflict, or edit the text by hand. `⌘Z` undoes it.
+- **Accept all**, above each version, does it in every conflict left. Changes that Git
+  already combined stay.
+- **Mark as resolved** saves the result, stages it and opens the next file in conflict. If
+  there are markers left, it asks first.
+
+If one version deleted the file, or it is not text, choose a whole version. What was on
+disk goes to the Trash.
+
+Commit once no conflicts are left; the message Git prepared is already in the box. A rebase,
+or a cherry-pick of several commits, goes on from the terminal with `--continue`. To give up,
+use `--abort`.
+
 ## Files
 
 The folder icon in a card shows the files of the repository as they are on your Mac.
@@ -205,14 +227,14 @@ Hiding the panel leaves its tabs at the bottom of the window.
 | --- | --- |
 | Add project | `⌘O` |
 | New tab | `⌘T` |
-| Close the tab, or the files if they are open | `⌘W` |
+| Close the tab, or the files or the conflict if they are open | `⌘W` |
 | Next or previous tab | `⇧⌘]` / `⇧⌘[` |
 | Refresh | `⌘R` |
 | Show or hide the sidebar | `⌘B` |
 | Shared terminals | `⌘J` |
 | Terminal of the card used last | `⌃⌘J` |
 | Commit | `⌘Enter` in the message |
-| Save or format the open file | `⌘S` / `⇧⌥F` |
+| Save the open file or the result of a conflict, or format the file | `⌘S` / `⇧⌥F` |
 | Settings | `⌘,` |
 
 ## Problems

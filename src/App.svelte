@@ -26,7 +26,7 @@
     quit: () => app.quit(),
     'add-project': () => app.addProject(),
     'new-tab': () => app.addTab(),
-    'close-tab': () => (app.files ? app.closeFiles() : app.closeTab(app.tab.id)),
+    'close-tab': () => (app.files ? app.closeFiles() : app.merge ? app.closeMerge() : app.closeTab(app.tab.id)),
     refresh: () => app.refreshAll(),
     terminal: () => app.toggleDock(),
     'repo-terminal': () => app.toggleTerminal(),
@@ -106,6 +106,11 @@
 {#if app.files}
   {#await import('./components/FilesModal.svelte') then { default: FilesModal }}
     {#if app.files}<FilesModal files={app.files} />{/if}
+  {/await}
+{/if}
+{#if app.merge}
+  {#await import('./components/MergeModal.svelte') then { default: MergeModal }}
+    {#if app.merge}<MergeModal merge={app.merge} />{/if}
   {/await}
 {/if}
 {#if app.branchPicker}<BranchPicker repo={app.branchPicker} />{/if}

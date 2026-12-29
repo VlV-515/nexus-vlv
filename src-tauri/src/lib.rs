@@ -49,6 +49,8 @@ pub fn run() {
             commands::repo_log,
             commands::commit_detail,
             commands::file_diff,
+            commands::load_conflict,
+            commands::take_version,
             commands::list_folders,
             commands::find_files,
             commands::read_file,

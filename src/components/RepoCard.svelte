@@ -95,7 +95,7 @@
             {#if app.changes(path) || repo.message || status.operation === 'merge'}
               <form onsubmit={(e) => { e.preventDefault(); void app.commit(path); }}>
                 <textarea class="field" rows={Math.min(6, repo.message.split('\n').length)} bind:value={app.repos[path].message} placeholder={t('commitMessage')} aria-label={t('commitMessage')} onkeydown={(e) => { if (e.key === 'Enter' && e.metaKey) { e.preventDefault(); void app.commit(path); } }}></textarea>
-                <button class="primary" title={canCommit(status) ? null : t('stageFirst')} disabled={!repo.message.trim() || !canCommit(status) || !!repo.busy}>{t('commit')}</button>
+                <button class="primary" title={canCommit(status) ? null : t(status.conflicts.length ? 'resolveFirst' : 'stageFirst')} disabled={!repo.message.trim() || !canCommit(status) || !!repo.busy}>{t('commit')}</button>
               </form>
             {/if}
             {#if can.local}

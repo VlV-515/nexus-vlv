@@ -232,24 +232,15 @@
     const text = model.getValue();
     busy = 'save';
     problem = null;
-    const send = (expected: string | null) => api.saveFile(repo, known.path, text, expected);
     try {
-      let stamp: string;
-      try {
-        stamp = await send(known.stamp);
-      } catch (error) {
-        if (asError(error).code !== 'file_changed') throw error;
-        if (!(await app.ask(t('overwriteTitle', { name: known.path.split('/').pop()! }), [t('overwriteBody')], t('overwrite')))) {
-          outside = 'changed';
-          return false;
-        }
-        stamp = await send(null);
+      const stamp = await app.saveFile(repo, known.path, text, known.stamp);
+      if (stamp === null) {
+        outside = 'changed';
+        return false;
       }
       file = { ...known, stamp };
       outside = null;
       markSaved(version);
-      app.saves++;
-      void app.refresh(repo);
       return true;
     } catch (error) {
       fail(error);

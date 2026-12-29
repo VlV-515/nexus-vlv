@@ -49,6 +49,12 @@ export interface OpenDiff {
   message: string;
 }
 
+/** File in conflict being resolved. */
+export interface OpenMerge {
+  repo: string;
+  path: string;
+}
+
 /** One action over the repositories of a tab. */
 export interface Batch {
   action: BatchAction;
@@ -88,6 +94,7 @@ class App {
   confirm = $state<Confirm | null>(null);
   diff = $state<OpenDiff | null>(null);
   files = $state<OpenFiles | null>(null);
+  merge = $state<OpenMerge | null>(null);
   unsaved = $state.raw<Unsaved | null>(null);
   /** Files saved from the editor, so that an open comparison is read again. */
   saves = $state(0);
@@ -590,6 +597,7 @@ class App {
   // ---- Diff
 
   openFile(repo: string, type: 'staged' | 'worktree' | 'conflict', files: FileChange[], index: number) {
+    if (type === 'conflict') return void (this.merge = { repo, path: files[index].path });
     this.diff = { repo, title: '', source: { type }, files: $state.snapshot(files), index, message: '' };
   }
 
@@ -598,7 +606,39 @@ class App {
     this.diff = { repo, title: `${commit.short} ${commit.subject}`, source: { type: 'commit', id: commit.id, parent }, files, index, message };
   }
 
+  // ---- Conflicts
+
+  /** Marks a file as resolved, as it is on disk or with one whole version, and goes on to the next one. */
+  async resolve(repo: string, path: string, version?: 'current' | 'incoming') {
+    const work = () => (version ? api.takeVersion(repo, path, version) : api.stage(repo, [path]));
+    if (!(await this.run(repo, 'stage', work)) || this.merge?.path !== path || this.merge.repo !== repo) return;
+    // Written again while it was being marked: those changes are not lost.
+    if (this.unsaved) return;
+    const next = this.repos[repo].status?.conflicts.find((f) => f.path !== path);
+    this.merge = next ? { repo, path: next.path } : null;
+    if (!next) this.notify(t('conflictsDone', { name: this.name(repo) }));
+  }
+
+  async closeMerge() {
+    if (await this.leaveFile()) this.merge = null;
+  }
+
   // ---- Files
+
+  /** Saves a file that was opened with `stamp`. If the disk has another, asks first; `null` means it was not saved. */
+  async saveFile(repo: string, path: string, text: string, stamp: string): Promise<string | null> {
+    let saved: string;
+    try {
+      saved = await api.saveFile(repo, path, text, stamp);
+    } catch (error) {
+      if (asError(error).code !== 'file_changed') throw error;
+      if (!(await this.ask(t('overwriteTitle', { name: path.split('/').pop()! }), [t('overwriteBody')], t('overwrite')))) return null;
+      saved = await api.saveFile(repo, path, text, null);
+    }
+    this.saves++;
+    void this.refresh(repo);
+    return saved;
+  }
 
   openFiles(repo: string, path: string | null = null, line?: number) {
     this.files = { repo, path, line };

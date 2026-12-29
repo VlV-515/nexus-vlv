@@ -60,7 +60,6 @@ export interface CommitFile extends FileChange {
 export type DiffSource =
   | { type: 'staged' }
   | { type: 'worktree' }
-  | { type: 'conflict' }
   | { type: 'commit'; id: string; parent: string | null };
 
 export interface DiffSide {
@@ -73,6 +72,14 @@ export interface DiffSide {
 export interface FileDiff {
   old: DiffSide;
   new: DiffSide;
+}
+
+/** Both versions of a file that Git could not merge. */
+export interface Conflict {
+  current: DiffSide;
+  incoming: DiffSide;
+  link: boolean;
+  submodule: boolean;
 }
 
 export interface FolderEntry {

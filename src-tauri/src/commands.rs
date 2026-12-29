@@ -3,7 +3,7 @@
 use crate::discovery::{self, FoundRepo};
 use crate::error::{AppError, Result};
 use crate::files;
-use crate::git::{actions, branch, diff, github, log, status};
+use crate::git::{actions, branch, conflict, diff, github, log, status};
 use crate::login_item::{self, LoginItem};
 use crate::store::Store;
 use crate::terminal::Terminals;
@@ -68,6 +68,16 @@ pub async fn commit_detail(repo: PathBuf, id: String) -> Result<log::CommitDetai
 #[tauri::command]
 pub async fn file_diff(repo: PathBuf, source: diff::Source, path: String, from: Option<String>) -> Result<diff::Diff> {
     in_repo(repo, move |r| diff::load(r, &source, &path, from.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn load_conflict(repo: PathBuf, path: String) -> Result<conflict::Conflict> {
+    in_repo(repo, move |r| conflict::load(r, &path)).await
+}
+
+#[tauri::command]
+pub async fn take_version(repo: PathBuf, path: String, version: conflict::Version) -> Result<()> {
+    in_repo(repo, move |r| conflict::take(r, &path, version)).await
 }
 
 #[tauri::command]

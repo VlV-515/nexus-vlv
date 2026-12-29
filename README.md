@@ -54,7 +54,7 @@ Nexus vlv gives each task a tab. Check the repositories the task needs, from any
 
 | Nexus vlv does | Nexus vlv leaves to other tools |
 | --- | --- |
-| Stage, unstage, commit and discard | Stash, merge, rebase and conflict editing |
+| Stage, unstage, commit, discard and resolve conflicts | Stash, and starting a merge or rebase |
 | Fetch, pull, push, and publish a branch or a new GitHub repository | Pull requests and issue trackers |
 | Search, switch and create branches, in one repository or in all | Branch deletion and history graphs |
 | Show file and commit diffs | Language servers, debugging and refactoring |

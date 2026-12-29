@@ -25,6 +25,7 @@
   --selection: #33415a;
   --added-bg: #7fd96224;
   --removed-bg: #f26d7828;
+  --incoming-bg: #73b8ff24;
   --added-word: #7fd96240;
   --removed-word: #f26d784a;
   --term-black: #1e2430;
@@ -68,6 +69,7 @@
   --selection: #cfdcec;
   --added-bg: #6cbf4330;
   --removed-bg: #ff738330;
+  --incoming-bg: #2768ab24;
   --added-word: #6cbf4355;
   --removed-word: #ff738355;
   --term-black: #3f454b;

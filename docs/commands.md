@@ -20,7 +20,7 @@ If `cargo` is not found right after installing Rust, open a new terminal or run
 | `npm run tauri dev` | Opens the real app. Reloads the interface and rebuilds Rust on save. |
 | `npm run dev` | Serves only the interface at `http://127.0.0.1:1420`, with fictional repositories. |
 
-The browser version accepts `?lang=es`, `?theme=light`, `?empty` and `?fail`.
+The browser version accepts `?lang=es`, `?theme=light`, `?conflict`, `?empty` and `?fail`.
 
 To try the app without touching your own tabs and settings:
 

@@ -1,4 +1,5 @@
 use crate::discovery::{RepoKind, discover};
+use crate::git::conflict::{self, Version};
 use crate::git::diff::{self, Source};
 use crate::git::log::{self, Scope};
 use crate::git::status::{Kind, status};
@@ -141,12 +142,51 @@ fn conflict_is_listed_and_resolved_by_staging() {
     assert!(!merge.status.success());
     let st = status(&s.repo).unwrap();
     assert_eq!((st.conflicts.len(), st.changes.len(), st.operation), (1, 0, Some("merge")));
-    let d = diff::load(&s.repo, &Source::Conflict, "a.txt", None).unwrap();
-    assert_eq!(d.old.text, "main\n");
-    assert!(d.new.text.contains("<<<<<<<"));
+    let c = conflict::load(&s.repo, "a.txt").unwrap();
+    assert_eq!((c.current.text.as_str(), c.incoming.text.as_str(), c.link, c.submodule), ("main\n", "side\n", false, false));
+    assert!(s.read("a.txt").contains("<<<<<<<"));
     s.write("a.txt", "both\n");
     actions::stage(&s.repo, &paths(&["a.txt"])).unwrap();
     assert!(status(&s.repo).unwrap().conflicts.is_empty());
+    assert_eq!(conflict::load(&s.repo, "a.txt").unwrap_err().code, "no_conflict");
+    assert_eq!(conflict::take(&s.repo, "a.txt", Version::Incoming).unwrap_err().code, "no_conflict");
+    assert_eq!(s.read("a.txt"), "both\n");
+}
+
+/// One file changed in both branches and another that the incoming one deleted.
+/// Both are gone from disk, so that the test does not use the real Trash.
+#[test]
+fn takes_a_whole_version_of_a_conflict() {
+    let s = Sandbox::with_remote();
+    s.commit("[id].bin", "\0base", "base");
+    git(&s.repo, &["switch", "-q", "-c", "side"]);
+    s.commit("[id].bin", "\0side", "side");
+    git(&s.repo, &["rm", "-q", "a.txt"]);
+    git(&s.repo, &["commit", "-q", "-m", "delete"]);
+    git(&s.repo, &["switch", "-q", "main"]);
+    s.commit("[id].bin", "\0main", "main");
+    s.commit("a.txt", "edited\n", "edit");
+    std::process::Command::new("git").args(["merge", "-q", "side"]).current_dir(&s.repo).output().unwrap();
+    assert_eq!(status(&s.repo).unwrap().conflicts.len(), 2);
+    let c = conflict::load(&s.repo, "a.txt").unwrap();
+    assert!(c.current.exists && !c.incoming.exists);
+    assert!(conflict::load(&s.repo, "[id].bin").unwrap().incoming.binary);
+
+    fs::remove_file(s.repo.join("[id].bin")).unwrap();
+    fs::remove_file(s.repo.join("a.txt")).unwrap();
+    conflict::take(&s.repo, "a.txt", Version::Current).unwrap();
+    assert_eq!(s.read("a.txt"), "edited\n");
+    assert_eq!(status(&s.repo).unwrap().conflicts.len(), 1);
+    conflict::take(&s.repo, "[id].bin", Version::Incoming).unwrap();
+    assert_eq!(s.read("[id].bin"), "\0side");
+    assert!(status(&s.repo).unwrap().conflicts.is_empty());
+
+    git(&s.repo, &["merge", "--abort"]);
+    std::process::Command::new("git").args(["merge", "-q", "side"]).current_dir(&s.repo).output().unwrap();
+    fs::remove_file(s.repo.join("a.txt")).unwrap();
+    conflict::take(&s.repo, "a.txt", Version::Incoming).unwrap();
+    assert!(!s.repo.join("a.txt").exists());
+    assert_eq!(status(&s.repo).unwrap().staged[0].kind, Kind::Deleted);
 }
 
 #[test]

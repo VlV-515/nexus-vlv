@@ -49,7 +49,7 @@ pub fn discard(repo: &Path, paths: &[String]) -> Result<()> {
     with_paths(repo, &["restore", "--worktree"], &restore)
 }
 
-fn move_to_trash(path: &Path) -> Result<()> {
+pub fn move_to_trash(path: &Path) -> Result<()> {
     let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
     NSFileManager::defaultManager()
         .trashItemAtURL_resultingItemURL_error(&url, None)

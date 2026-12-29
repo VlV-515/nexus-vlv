@@ -1,7 +1,7 @@
 /** Calls to the Rust side. In a plain browser (`npm run dev`) sample data answers instead. */
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { AppError, Branch, CommitDetail, DiffSource, FileDiff, FileText, FolderEntry, FoundRepo, LoginItem, LogPage, LogScope, SavedState, Status } from './types';
+import type { AppError, Branch, CommitDetail, Conflict, DiffSource, FileDiff, FileText, FolderEntry, FoundRepo, LoginItem, LogPage, LogScope, SavedState, Status } from './types';
 
 export interface Api {
   loadState(): Promise<unknown>;
@@ -12,6 +12,9 @@ export interface Api {
   log(repo: string, scope: LogScope, skip: number, limit: number): Promise<LogPage>;
   commitDetail(repo: string, id: string): Promise<CommitDetail>;
   diff(repo: string, source: DiffSource, path: string, from: string | null): Promise<FileDiff>;
+  loadConflict(repo: string, path: string): Promise<Conflict>;
+  /** Resolves a file with one whole version. What is on disk goes to the Trash. */
+  takeVersion(repo: string, path: string, version: 'current' | 'incoming'): Promise<void>;
   /** Content of several folders; `''` is the repository itself. */
   listFolders(repo: string, folders: string[]): Promise<Record<string, FolderEntry[]>>;
   findFiles(repo: string): Promise<string[]>;
@@ -67,6 +70,8 @@ const native: Api = {
   log: (repo, scope, skip, limit) => invoke('repo_log', { repo, scope, skip, limit }),
   commitDetail: (repo, id) => invoke('commit_detail', { repo, id }),
   diff: (repo, source, path, from) => invoke('file_diff', { repo, source, path, from }),
+  loadConflict: (repo, path) => invoke('load_conflict', { repo, path }),
+  takeVersion: (repo, path, version) => invoke('take_version', { repo, path, version }),
   listFolders: (repo, folders) => invoke('list_folders', { repo, folders }),
   findFiles: (repo) => invoke('find_files', { repo }),
   readFile: (repo, path) => invoke('read_file', { repo, path }),

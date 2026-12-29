@@ -387,8 +387,8 @@ export function nextMessage(written: string, before: string | null, now: string 
   return !written.trim() || written === before ? (now ?? '') : written;
 }
 
-/** Whether there is something to commit. A merge can end without changes of its own. */
-export const canCommit = (status: Status) => status.staged.length > 0 || (status.operation === 'merge' && !status.conflicts.length);
+/** Whether Git would accept a commit. A merge can end without changes of its own. */
+export const canCommit = (status: Status) => !status.conflicts.length && (status.staged.length > 0 || status.operation === 'merge');
 
 /** Name suggested on GitHub for a folder, with only what GitHub accepts. */
 export function githubName(path: string): string {
