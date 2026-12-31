@@ -46,6 +46,7 @@ export function sidebarItems(path: string): MenuItem[] {
       : { label: counted(t(can.published ? 'push' : 'publish'), status?.ahead), run: () => app.push(path), disabled: !!error || !can.push },
     { label: t('openTerminal'), run: () => app.addGlobal(path), disabled: !!error, divider: true },
     ...commonItems(path),
-    { label: t(app.tab.repos.includes(path) ? 'removeFromTab' : 'addToTab'), run: () => app.toggleRepo(path), divider: true },
+    ...(app.tab.repos.includes(path) ? [{ label: t(app.card(path).pinned ? 'unpinCard' : 'pinCard'), run: () => app.toggleCardPin(path), divider: true }] : []),
+    { label: t(app.tab.repos.includes(path) ? 'removeFromTab' : 'addToTab'), run: () => app.toggleRepo(path), disabled: !!app.tab.cards[path]?.pinned, divider: !app.tab.repos.includes(path) },
   ];
 }

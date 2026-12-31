@@ -31,8 +31,8 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ## Scope
 
 - macOS 13 or later only.
-- Editing is for small changes to files that exist. No language servers, file tabs,
-  text search, or creating, renaming and deleting files.
+- Editing is for small changes to files that exist. Files open in tabs and are found by
+  name. No language servers, text search, or creating, renaming and deleting files.
 - Actions over several repositories are only fetch, pull, push, and switching or creating
   a branch. Never commit or discard in several at once.
 - Conflicts that Git left can be resolved, one file at a time. The app does not start,

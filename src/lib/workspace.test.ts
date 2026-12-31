@@ -218,3 +218,27 @@ describe('name on GitHub', () => {
     expect(githubName('/code/日本')).toBe('');
   });
 });
+
+describe('pins and open files', () => {
+  it('keeps pins and open files after a restart, pinned ones first', () => {
+    const saved = restore({
+      tabs: [
+        { id: 'a', name: 'a', repos: [] },
+        { id: 'b', name: 'b', repos: ['/r'], pinned: true, cards: { '/r': { pinned: true } } },
+      ],
+      files: [{ repo: '/r', path: 'x' }, { repo: '/r' }, { repo: '/r', path: 'y', pinned: true }],
+      activeFile: { repo: '/r', path: 'x' },
+    });
+    expect(saved.tabs.map((t) => t.id)).toEqual(['b', 'a']);
+    expect(saved.tabs[0].cards['/r'].pinned).toBe(true);
+    expect(saved.files.map((f) => f.path)).toEqual(['y', 'x']);
+    expect(saved.activeFile?.path).toBe('x');
+  });
+
+  it('reads state saved before pins existed', () => {
+    const saved = restore({ tabs: [{ id: 'a', repos: [] }] });
+    expect(saved.tabs[0].pinned).toBe(false);
+    expect(saved.files).toEqual([]);
+    expect(saved.activeFile).toBeNull();
+  });
+});

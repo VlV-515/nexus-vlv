@@ -2,6 +2,7 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
+import type { IMarker } from '@xterm/xterm';
 import { SvelteMap } from 'svelte/reactivity';
 import { api, asError } from './api';
 import { t } from './i18n.svelte';
@@ -16,6 +17,44 @@ interface Session {
   terminal: Terminal;
   fit: FitAddon;
   alive: boolean;
+}
+
+/** A click selects a command with its output, as in Warp. A command starts where Enter was pressed. */
+function selectBlocks(element: HTMLElement, terminal: Terminal) {
+  let marks: IMarker[] = [];
+  const full = () => terminal.buffer.active.type === 'alternate' || terminal.modes.mouseTrackingMode !== 'none';
+  let down: { x: number; y: number } | null = null;
+
+  element.addEventListener('mousedown', (e) => (down = e.button === 0 && !e.shiftKey && !e.altKey && !e.metaKey && !terminal.hasSelection() ? { x: e.clientX, y: e.clientY } : null), true);
+  element.addEventListener('mouseup', (e) => {
+    const from = down;
+    down = null;
+    if (!from || e.detail !== 1 || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 3 || full()) return;
+    const screen = element.querySelector('.xterm-screen')?.getBoundingClientRect();
+    if (!screen) return;
+    const buffer = terminal.buffer.active;
+    const line = buffer.viewportY + Math.floor((e.clientY - screen.top) / (screen.height / terminal.rows));
+    const starts = marks.map((m) => m.line).filter((l) => l >= 0);
+    const i = starts.findLastIndex((l) => l <= line);
+    if (i < 0) return;
+    // Up to the next command, or to the prompt that is waiting.
+    let end = (starts[i + 1] ?? buffer.baseY + buffer.cursorY) - 1;
+    while (end > starts[i] && !buffer.getLine(end)?.translateToString(true).trim()) end--;
+    if (line > end) return;
+    terminal.selectLines(starts[i], end);
+  });
+
+  return {
+    mark() {
+      if (full()) return;
+      const buffer = terminal.buffer.active;
+      // A long command takes several rows; the block starts in the first one.
+      let up = 0;
+      while (buffer.getLine(buffer.baseY + buffer.cursorY - up)?.isWrapped) up++;
+      marks = marks.filter((m) => m.line >= 0);
+      marks.push(terminal.registerMarker(-up));
+    },
+  };
 }
 
 class Terminals {
@@ -72,7 +111,9 @@ class Terminals {
     terminal.loadAddon(fit);
     terminal.open(element);
     const session: Session = { repo: this.repo(id), element, terminal, fit, alive: false };
+    const blocks = selectBlocks(element, terminal);
     terminal.onData((data) => {
+      if (data === '\r' && session.alive) blocks.mark();
       if (session.alive) void api.writeTerminal(id, data);
       else if (data === '\r') void this.#open(id, session, () => {});
     });

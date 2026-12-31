@@ -1,6 +1,6 @@
 /** Pure rules for tabs, card order and saved state. */
 import { AYU, CODE_THEMES } from './code-themes';
-import { LAYOUTS, SORTS, type CardLayout, type FileKind, type FolderEntry, type FoundRepo, type Layout, type Project, type SavedState, type Settings, type Sizes, type Sort, type Status, type Tab } from './types';
+import { LAYOUTS, SORTS, type CardLayout, type FileKind, type FolderEntry, type FileTab, type FoundRepo, type Layout, type Project, type SavedState, type Settings, type Sizes, type Sort, type Status, type Tab } from './types';
 
 /** Limits and starting size of the panels, in pixels. */
 export const SIDEBAR = { min: 180, max: 560, normal: 256 };
@@ -11,8 +11,8 @@ export const DEFAULT_SETTINGS: Settings = { theme: 'dark', codeTheme: AYU, langu
 export const UNTITLED = 'untitled';
 
 export const newId = () => crypto.randomUUID();
-export const newTab = (): Tab => ({ id: newId(), name: UNTITLED, repos: [], sort: 'custom', layout: 'auto', sizes: null, cards: {} });
-export const newCard = (): CardLayout => ({ span: 1, height: null, collapsed: false, terminal: false, terminalHeight: null });
+export const newTab = (): Tab => ({ id: newId(), name: UNTITLED, repos: [], sort: 'custom', layout: 'auto', sizes: null, cards: {}, pinned: false });
+export const newCard = (): CardLayout => ({ span: 1, height: null, collapsed: false, terminal: false, terminalHeight: null, pinned: false });
 
 /** Colors that tell projects apart, in `app.css` as `--project-<name>`. Saved by place: add new ones at the end. */
 export const PROJECT_COLORS = ['blue', 'orange', 'purple', 'green', 'yellow', 'teal', 'red', 'pink', 'gray'] as const;
@@ -81,6 +81,11 @@ export function inOrder<T>(list: T[], order: string[], key: (item: T) => string)
   return list.toSorted((a, b) => (place.get(key(a)) ?? Infinity) - (place.get(key(b)) ?? Infinity) || 0);
 }
 
+export const sameFile = (a: { repo: string; path: string }, b: { repo: string; path: string }) => a.repo === b.repo && a.path === b.path;
+
+/** Pinned ones go to the left, as in VS Code; the rest keeps its order. */
+export const pinnedFirst = <T extends { pinned: boolean }>(list: T[]): T[] => list.toSorted((a, b) => Number(b.pinned) - Number(a.pinned));
+
 /** Fills whatever is missing or wrong in a saved file with safe values. */
 export function restore(saved: unknown): SavedState {
   const raw = (saved ?? {}) as Partial<SavedState>;
@@ -119,19 +124,26 @@ export function restore(saved: unknown): SavedState {
               // Shells do not survive a restart, so panels start closed.
               terminal: false,
               terminalHeight: typeof c?.terminalHeight === 'number' ? clamp(c.terminalHeight, CARD_TERMINAL.min, CARD_TERMINAL.max) : null,
+              pinned: c?.pinned === true,
             },
           ];
         }),
       ),
+      pinned: t?.pinned === true,
     };
   });
   if (!tabs.length) tabs.push(newTab());
+
+  const file = (f: FileTab | null | undefined) => (text(f?.repo) && text(f?.path) ? { repo: f!.repo, path: f!.path, pinned: f!.pinned === true } : null);
+  const files = list(raw.files).flatMap((f) => file(f) ?? []);
 
   const s: Partial<Settings> = raw.settings ?? {};
   return {
     version: 1,
     projects,
-    tabs,
+    tabs: pinnedFirst(tabs),
+    files: pinnedFirst(files),
+    activeFile: file(raw.activeFile),
     activeTab: tabs.some((t) => t.id === raw.activeTab) ? raw.activeTab! : tabs[0].id,
     settings: {
       theme: s.theme === 'light' || s.theme === 'system' ? s.theme : 'dark',

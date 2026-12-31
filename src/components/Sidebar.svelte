@@ -128,7 +128,7 @@
               ondrop={(e) => drop(e, project, repo.path)}
               oncontextmenu={(e) => openMenu(e, repo.path, project.id)}>
               <label>
-              <input type="checkbox" checked={app.tab.repos.includes(repo.path)} onchange={(e) => toggle(e.currentTarget, repo.path)} />
+              <input type="checkbox" disabled={app.tab.cards[repo.path]?.pinned} title={app.tab.cards[repo.path]?.pinned ? t('pinnedCard', { name: app.name(repo.path) }) : null} checked={app.tab.repos.includes(repo.path)} onchange={(e) => toggle(e.currentTarget, repo.path)} />
               <span class="grow">
                 <span class="cut line">{app.name(repo.path)}{#if repo.kind === 'submodule'}<small>{repo.kind}</small>{/if}</span>
                 <span class="cut line muted branch">{state?.error ? app.errorText(state.error, repo.path) : (state?.status?.branch ?? (state?.status?.head ? t('detached', { id: state.status.head.slice(0, 7) }) : ' '))}</span>

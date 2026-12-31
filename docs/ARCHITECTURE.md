@@ -85,6 +85,13 @@ its whole process group.
 needed when a diff or a file opens. Monaco's `features/suggest` does not include the
 list of suggestions, so `lib/monaco.ts` imports its controller directly.
 
+**The files view hides instead of closing.** It owns the text of the open files, so it
+stays mounted: unsaved changes, cursor and undo survive. Quitting asks about them, and only
+the paths are saved.
+
+**Terminal blocks need no shell setup.** The line where Enter was pressed is marked in
+xterm, so any shell works and nothing is added to its configuration.
+
 **Editing stays small.** The tree reads a folder when it is opened and draws only the
 rows on screen. A file is identified by its content: saving names the one it was
 opened with, and Rust refuses if the disk has another. The file is written in place,

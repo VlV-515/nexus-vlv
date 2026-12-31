@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronRight, ChevronUp, CloudUpload, FolderTree, GitBranch, GripVertical, RefreshCw, SquareTerminal, TriangleAlert, X } from '@lucide/svelte';
+  import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronRight, ChevronUp, CloudUpload, FolderTree, GitBranch, GripVertical, Pin, RefreshCw, SquareTerminal, TriangleAlert, X } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import { commonItems, remoteActions } from '../lib/repo-menu';
@@ -65,9 +65,14 @@
         { label: t('moveEarlier'), run: () => app.stepCard(path, -1), disabled: index === 0, divider: true },
         { label: t('moveLater'), run: () => app.stepCard(path, 1), disabled: index === app.order.length - 1 },
         ...sizes,
+        { label: `${t(card.pinned ? 'unpinCard' : 'pinCard')}`, run: () => app.toggleCardPin(path), divider: true },
       ]}
     />
-    <button class="icon" aria-label={t('removeFromTab')} title={t('removeFromTab')} onclick={() => app.toggleRepo(path)}><X size={16} /></button>
+    {#if card.pinned}
+      <button class="icon hot" aria-label={t('unpinCard')} title="{t('unpinCard')} (⌘K ↩)" onclick={() => app.toggleCardPin(path)}><Pin size={15} /></button>
+    {:else}
+      <button class="icon" aria-label={t('removeFromTab')} title={t('removeFromTab')} onclick={() => app.toggleRepo(path)}><X size={16} /></button>
+    {/if}
   </header>
 
   <div class="row sync">

@@ -33,6 +33,29 @@ act on it without opening its card: view its files, switch branch,
 fetch, pull, push, open a terminal there, refresh, discard, show it in Finder,
 copy its path, or add it to the tab.
 
+## Open files
+
+`⌘P` finds a file by name in the repositories of the tab; with nothing typed it lists the
+open ones. Every file you open gets its own tab in the files view. `⇧⌘]` and `⇧⌘[` move
+between them and `⌘W` closes one.
+
+Closing the files view (`Esc`) only hides it: tabs, unsaved changes, cursor and unfolded
+folders stay. Come back with `⇧⌘E` or the button next to **Terminal**. Which files were
+open is remembered after quitting, not their text: quitting asks about unsaved files.
+
+## Pins
+
+A pinned tab, card or file cannot be closed or removed until it is unpinned. `⌘K ⌘↩` pins
+the tab, or the file while the files view is open; `⌘K ↩` pins the current card. The pin
+button and the menu of the card do the same. Pinned tabs and files go to the left. A tab
+with pinned cards cannot be closed, and a project with them cannot be removed.
+
+## Terminal blocks
+
+Click a command or its output to select the whole block, then `⌘C`. A block starts where
+you pressed Enter and ends before the next one, so with a prompt of two lines the first
+line of the next prompt is included.
+
 ## Tabs
 
 Each tab holds the repositories of one task. Double-click its name to rename it

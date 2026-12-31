@@ -8,6 +8,7 @@
   import RepoGrid from './components/RepoGrid.svelte';
   import Settings from './components/Settings.svelte';
   import Sidebar from './components/Sidebar.svelte';
+  import QuickOpen from './components/QuickOpen.svelte';
   import TabBar from './components/TabBar.svelte';
   import UpdateModal from './components/UpdateModal.svelte';
   import TerminalDock from './components/TerminalDock.svelte';
@@ -21,6 +22,11 @@
   const systemLight = matchMedia('(prefers-color-scheme: light)');
   let light = $state(systemLight.matches);
 
+  let filesLoaded = $state(false);
+  $effect(() => {
+    if (app.filesShown) filesLoaded = true;
+  });
+
   const menu: Record<string, () => unknown> = {
     about: () => (app.dialog = 'about'),
     settings: () => (app.dialog = 'settings'),
@@ -28,14 +34,43 @@
     quit: () => app.quit(),
     'add-project': () => app.addProject(),
     'new-tab': () => app.addTab(),
-    'close-tab': () => (app.files ? app.closeFiles() : app.merge ? app.closeMerge() : app.closeTab(app.tab.id)),
+    'quick-open': () => (app.quickOpen = true),
+    'show-files': () => app.showFiles(),
+    'close-tab': () => (app.filesShown ? app.closeActiveFile() : app.merge ? app.closeMerge() : app.closeTab(app.tab.id)),
     refresh: () => app.refreshAll(),
     terminal: () => app.toggleDock(),
     'repo-terminal': () => app.toggleTerminal(),
     sidebar: () => app.toggleSidebar(),
-    'next-tab': () => app.stepTab(1),
-    'previous-tab': () => app.stepTab(-1),
+    'next-tab': () => (app.filesShown ? app.stepFile(1) : app.stepTab(1)),
+    'previous-tab': () => (app.filesShown ? app.stepFile(-1) : app.stepTab(-1)),
   };
+
+  /** When ⌘K was pressed: the first half of the pin shortcuts, as in VS Code. */
+  let chord = 0;
+  function onkeydown(e: KeyboardEvent) {
+    if (app.confirm || e.ctrlKey || e.altKey) return;
+    if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
+      e.preventDefault();
+      app.quickOpen = true;
+      return;
+    }
+    if (['Meta', 'Shift'].includes(e.key)) return;
+    const target = e.target as Element;
+    // In a terminal ⌘K clears it.
+    if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'k' && !target.closest('.terminal-host')) {
+      chord = e.timeStamp;
+      return;
+    }
+    const pending = chord && e.timeStamp - chord < 2000;
+    chord = 0;
+    if (!pending || e.key !== 'Enter' || e.shiftKey) return;
+    e.preventDefault();
+    // The code editor has to see it, to leave its own ⌘K.
+    if (!target.closest('.monaco-editor')) e.stopPropagation();
+    // ⌘K ⌘↩ pins the tab or file; ⌘K ↩ the card.
+    if (e.metaKey) app.togglePin();
+    else app.toggleCardPin();
+  }
 
   onMount(() => {
     const onScheme = () => (light = systemLight.matches);
@@ -72,7 +107,7 @@
     if (app.ready) app.scheduleSave(app.snapshot());
   });
   // Only the repositories on screen are watched; the rest refresh on focus.
-  const visible = $derived([...new Set([...app.tab.repos, ...(app.files ? [app.files.repo] : [])])].join('\n'));
+  const visible = $derived([...new Set([...app.tab.repos, ...(app.filesShown && app.files ? [app.files.repo] : [])])].join('\n'));
   $effect(() => {
     if (!app.ready) return;
     const repos = visible ? visible.split('\n') : [];
@@ -95,7 +130,7 @@
   });
 </script>
 
-<svelte:window onfocus={() => app.ready && app.refreshAll()} oncontextmenu={(e) => { if (!(e.target as Element).closest('.selectable, input, textarea, .monaco-editor, .terminal-host')) e.preventDefault(); }} />
+<svelte:window onkeydowncapture={onkeydown} onfocus={() => app.ready && app.refreshAll()} oncontextmenu={(e) => { if (!(e.target as Element).closest('.selectable, input, textarea, .monaco-editor, .terminal-host')) e.preventDefault(); }} />
 
 <div class="shell" style:grid-template-columns={app.settings.sidebar ? `min(${app.settings.sidebarWidth}px, 50vw) minmax(0, 1fr)` : 'minmax(0, 1fr)'}>
   {#if app.settings.sidebar}<Sidebar />{/if}
@@ -111,7 +146,8 @@
     {#if app.diff}<DiffModal diff={app.diff} />{/if}
   {/await}
 {/if}
-{#if app.files}
+<!-- Stays once opened, hidden, so that nothing in it is lost. -->
+{#if app.files && (app.filesShown || filesLoaded)}
   {#await import('./components/FilesModal.svelte') then { default: FilesModal }}
     {#if app.files}<FilesModal files={app.files} />{/if}
   {/await}
@@ -121,6 +157,7 @@
     {#if app.merge}<MergeModal merge={app.merge} />{/if}
   {/await}
 {/if}
+{#if app.quickOpen}<QuickOpen />{/if}
 {#if app.branchPicker}<BranchPicker repo={app.branchPicker} />{/if}
 {#if app.publishing}<PublishModal repo={app.publishing} />{/if}
 {#if app.batch}<BatchModal batch={app.batch} />{/if}

@@ -154,6 +154,8 @@ export interface CardLayout {
   terminal: boolean;
   /** Height of the terminal in pixels, or `null` for the usual one. */
   terminalHeight: number | null;
+  /** Stays in the tab until it is unpinned. */
+  pinned: boolean;
 }
 
 /** Sizes set by hand in the layouts that fill the window, as shares of it. An empty list means equal parts. */
@@ -174,6 +176,15 @@ export interface Tab {
   layout: Layout;
   sizes: Sizes | null;
   cards: Record<string, CardLayout>;
+  /** Cannot be closed until it is unpinned. */
+  pinned: boolean;
+}
+
+/** File open in the files view. */
+export interface FileTab {
+  repo: string;
+  path: string;
+  pinned: boolean;
 }
 
 export interface Settings {
@@ -203,4 +214,7 @@ export interface SavedState {
   tabs: Tab[];
   activeTab: string;
   settings: Settings;
+  /** Files left open; only their paths are saved, never their content. */
+  files: FileTab[];
+  activeFile: FileTab | null;
 }

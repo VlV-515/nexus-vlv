@@ -25,6 +25,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, spanish: bool) -> tauri::Result<Men
     let file = SubmenuBuilder::new(app, t("File", "Archivo"))
         .item(&item("add-project", t("Add project", "Agregar proyecto"), Some("Cmd+O"))?)
         .separator()
+        .item(&item("quick-open", t("Go to file…", "Ir a archivo…"), Some("Cmd+P"))?)
+        .item(&item("show-files", t("Files", "Archivos"), Some("Cmd+Shift+E"))?)
+        .separator()
         .item(&item("new-tab", t("New tab", "Nueva pestaña"), Some("Cmd+T"))?)
         .item(&item("close-tab", t("Close tab", "Cerrar pestaña"), Some("Cmd+W"))?)
         .build()?;

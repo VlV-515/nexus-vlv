@@ -1,3 +1,8 @@
+<script module lang="ts">
+  /** Unfolded folders of each repository, to come back to the same tree. */
+  const unfolded = new Map<string, ReadonlySet<string>>();
+</script>
+
 <script lang="ts">
   import { ChevronDown, ChevronRight, Search } from '@lucide/svelte';
   import { tick, untrack } from 'svelte';
@@ -13,7 +18,8 @@
 
   let folders = $state.raw<Record<string, FolderEntry[]>>({});
   // Opens with the way to the selected file unfolded.
-  let open = $state.raw(untrack(() => new Set(path ? parents(path) : [])));
+  let open = $state.raw(untrack(() => new Set([...(unfolded.get(repo) ?? []), ...(path ? parents(path) : [])])));
+  $effect(() => void unfolded.set(repo, open));
   let query = $state('');
   /** Every file name, read only when searching. */
   let names = $state.raw<string[] | null>(null);
@@ -88,12 +94,28 @@
     if (y < list.scrollTop) list.scrollTop = y;
     else if (y + height > list.scrollTop + room) list.scrollTop = y + height - room;
   }
-  // Shows the selected file once, when its folders have been read.
-  let shown = false;
+  // A file chosen from a tab or from the palette is unfolded to.
   $effect(() => {
-    if (shown || index < 0 || !room) return;
-    shown = true;
-    void tick().then(() => (list.scrollTop = Math.max(0, index * height - room / 2)));
+    const chosen = path;
+    if (!chosen) return;
+    untrack(() => {
+      current = chosen;
+      const missing = parents(chosen).filter((f) => !open.has(f));
+      if (!missing.length) return;
+      open = new Set([...open, ...missing]);
+      void load(everyOpen());
+    });
+  });
+  // Shows the selected file once it has a row.
+  let shown: string | null = null;
+  $effect(() => {
+    const at = rows.findIndex((r) => r.path === path);
+    if (shown === path || at < 0 || !room) return;
+    shown = path;
+    void tick().then(() => {
+      const y = at * height;
+      if (y < list.scrollTop || y + height > list.scrollTop + room) list.scrollTop = Math.max(0, y - room / 2);
+    });
   });
 
   function onkeydown(e: KeyboardEvent) {

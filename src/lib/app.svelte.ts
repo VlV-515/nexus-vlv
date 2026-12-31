@@ -3,8 +3,8 @@ import { api, asError } from './api';
 import { planSync, runGroups, type BatchAction, type Plan } from './batch';
 import { language, messages, t, type Key } from './i18n.svelte';
 import { terminals } from './terminals.svelte';
-import type { AppError, CardLayout, Commit, CommitDetail, DiffSource, FileChange, FoundRepo, Layout, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
-import { canCommit, DEFAULT_SETTINGS, freeColor, inOrder, moveTo, newCard, newId, newTab, nextMessage, placeOf, PROJECT_COLORS, projectOf, repoName, restore, sortRepos } from './workspace';
+import type { AppError, CardLayout, Commit, CommitDetail, DiffSource, FileChange, FileTab, FoundRepo, Layout, LogPage, LogScope, Project, Settings, Sort, Status, Tab } from './types';
+import { canCommit, DEFAULT_SETTINGS, freeColor, inOrder, moveTo, newCard, newId, newTab, nextMessage, pinnedFirst, placeOf, PROJECT_COLORS, projectOf, repoName, restore, sameFile, sortRepos } from './workspace';
 
 const PAGE = 20;
 
@@ -30,6 +30,13 @@ export interface OpenFiles {
   path: string | null;
   /** Line to show first. */
   line?: number;
+}
+
+/** File of the files view with changes that are not on disk. */
+export interface Draft {
+  repo: string;
+  path: string;
+  save: () => Promise<boolean>;
 }
 
 /** File with changes that are only in the editor. */
@@ -101,7 +108,14 @@ class App {
   toasts = $state<Toast[]>([]);
   confirm = $state<Confirm | null>(null);
   diff = $state<OpenDiff | null>(null);
+  /** What the files view shows. It stays while the view is hidden, to come back to it. */
   files = $state<OpenFiles | null>(null);
+  filesShown = $state(false);
+  fileTabs = $state<FileTab[]>([]);
+  drafts = $state.raw<Draft[]>([]);
+  /** Set by the files view, which owns the text of the open files. */
+  closeDocument: (file: FileTab) => Promise<boolean> = async () => true;
+  quickOpen = $state(false);
   merge = $state<OpenMerge | null>(null);
   unsaved = $state.raw<Unsaved | null>(null);
   /** Files saved from the editor, so that an open comparison is read again. */
@@ -166,6 +180,8 @@ class App {
       this.tabs = saved.tabs;
       this.activeTab = saved.activeTab;
       this.settings = saved.settings;
+      this.fileTabs = saved.files;
+      if (saved.activeFile) this.files = { repo: saved.activeFile.repo, path: saved.activeFile.path };
       for (const tab of saved.tabs) tab.repos.forEach((r) => this.#register(r));
     } catch (error) {
       this.fail(error);
@@ -182,7 +198,7 @@ class App {
     this.#saveTimer = setTimeout(() => this.#save(snapshot), 250);
   }
 
-  snapshot = () => JSON.stringify({ version: 1, projects: this.projects, tabs: this.tabs, activeTab: this.activeTab, settings: this.settings });
+  snapshot = () => JSON.stringify({ version: 1, projects: this.projects, tabs: this.tabs, activeTab: this.activeTab, settings: this.settings, files: this.fileTabs, activeFile: this.files?.path ? { repo: this.files.repo, path: this.files.path, pinned: false } : null });
 
   async #save(snapshot: string) {
     try {
@@ -195,6 +211,7 @@ class App {
   /** Asks about unsaved files and running terminals, and saves. Returns whether to close. */
   async prepareToClose(): Promise<boolean> {
     if (!(await this.leaveFile())) return false;
+    if (!(await this.leaveDrafts())) return false;
     if (!(await this.#endTerminals(terminals.ids()))) return false;
     clearTimeout(this.#saveTimer);
     await this.#save(this.snapshot());
@@ -330,6 +347,8 @@ class App {
     // A repository can also belong to another project with a nested folder.
     const kept = new Set(Object.entries(this.found).flatMap(([id, list]) => (id === project.id ? [] : (list ?? []).map((r) => r.path))));
     const gone = (path: string) => (path === project.path || path.startsWith(`${project.path}/`)) && !kept.has(path);
+    const locked = this.tabs.flatMap((tab) => tab.repos.filter((r) => gone(r) && tab.cards[r].pinned));
+    if (locked.length) return this.notify(t('pinnedInProject', { names: [...new Set(locked.map(this.name))].join(', ') }));
     const ids = this.tabs.flatMap((tab) => tab.repos.filter(gone).map((r) => terminals.id(tab.id, r)));
     if (!(await this.#endTerminals(ids))) return;
     for (const tab of this.tabs) tab.repos.filter(gone).forEach((r) => this.#take(tab, r));
@@ -364,7 +383,9 @@ class App {
 
   async closeTab(id: string) {
     const tab = this.tabs.find((t) => t.id === id);
-    if (!tab || !(await this.#endTerminals(tab.repos.map((r) => terminals.id(id, r))))) return;
+    if (!tab) return;
+    if (tab.pinned || tab.repos.some((r) => tab.cards[r].pinned)) return this.notify(t(tab.pinned ? 'pinnedTab' : 'pinnedInTab'));
+    if (!(await this.#endTerminals(tab.repos.map((r) => terminals.id(id, r))))) return;
     const index = this.tabs.findIndex((t) => t.id === id);
     const rest = this.tabs.filter((t) => t.id !== id);
     if (!rest.length) rest.push(newTab());
@@ -385,7 +406,26 @@ class App {
 
   moveTab(id: string, target: string) {
     const ids = moveTo(this.tabs.map((t) => t.id), id, target);
-    this.tabs = ids.map((i) => this.tabs.find((t) => t.id === i)!);
+    this.tabs = pinnedFirst(ids.map((i) => this.tabs.find((t) => t.id === i)!));
+  }
+
+  toggleTabPin(id = this.tab.id) {
+    const tab = this.tabs.find((t) => t.id === id);
+    if (!tab) return;
+    tab.pinned = !tab.pinned;
+    this.tabs = pinnedFirst(this.tabs);
+  }
+
+  toggleCardPin(path: string | undefined = this.current) {
+    const card = path ? this.card(path) : undefined;
+    if (card) card.pinned = !card.pinned;
+  }
+
+  /** Pins what is in front: the file while the files view is open, otherwise the tab. */
+  togglePin() {
+    if (!this.filesShown) return this.toggleTabPin();
+    const file = this.files && this.fileTab(this.files.repo, this.files.path);
+    if (file) this.toggleFilePin(file);
   }
 
   async toggleRepo(path: string) {
@@ -394,6 +434,8 @@ class App {
       this.#register(path);
       tab.cards[path] = newCard();
       tab.repos.push(path);
+    } else if (tab.cards[path].pinned) {
+      this.notify(t('pinnedCard', { name: this.name(path) }));
     } else if (await this.#endTerminals([terminals.id(tab.id, path)])) {
       this.#take(tab, path);
     }
@@ -696,17 +738,75 @@ class App {
     return saved;
   }
 
+  /** Shows the files of a repository where they were left, or one file of it. */
   openFiles(repo: string, path: string | null = null, line?: number) {
-    this.files = { repo, path, line };
+    const left = this.files?.repo === repo ? this.files.path : (this.fileTabs.findLast((f) => f.repo === repo)?.path ?? null);
+    this.files = { repo, path: path ?? left, line };
+    if (this.files.path) this.#keepTab(repo, this.files.path);
+    this.filesShown = true;
   }
 
-  async selectFile(path: string) {
-    if (!this.files || this.files.path === path || !(await this.leaveFile())) return;
-    this.files = { repo: this.files.repo, path };
+  /** Back to the files view as it was. */
+  showFiles() {
+    if (this.files) this.filesShown = true;
+    else if (this.current) this.openFiles(this.current);
   }
 
-  async closeFiles() {
-    if (await this.leaveFile()) this.files = null;
+  fileTab = (repo: string, path: string | null) => this.fileTabs.find((f) => path !== null && sameFile(f, { repo, path }));
+
+  #keepTab(repo: string, path: string) {
+    if (!this.fileTab(repo, path)) this.fileTabs.push({ repo, path, pinned: false });
+  }
+
+  selectFile(path: string, repo = this.files?.repo) {
+    if (!repo || (this.files?.repo === repo && this.files.path === path)) return;
+    this.files = { repo, path };
+    this.#keepTab(repo, path);
+  }
+
+  /** Hides the view. Open files, unsaved changes included, stay as they are. */
+  closeFiles() {
+    this.filesShown = false;
+  }
+
+  async closeFileTab(file: FileTab) {
+    if (file.pinned) return this.notify(t('pinnedFile', { name: file.path.split('/').pop()! }));
+    if (!(await this.closeDocument(file))) return;
+    const index = this.fileTabs.findIndex((f) => sameFile(f, file));
+    if (index < 0) return;
+    const active = this.files && this.files.repo === file.repo && this.files.path === file.path;
+    this.fileTabs.splice(index, 1);
+    if (!active) return;
+    const next = this.fileTabs[Math.min(index, this.fileTabs.length - 1)];
+    this.files = next ? { repo: next.repo, path: next.path } : { repo: file.repo, path: null };
+  }
+
+  closeActiveFile() {
+    const file = this.files && this.fileTab(this.files.repo, this.files.path);
+    if (file) void this.closeFileTab(file);
+    else this.closeFiles();
+  }
+
+  toggleFilePin(file: FileTab) {
+    file.pinned = !file.pinned;
+    this.fileTabs = pinnedFirst(this.fileTabs);
+  }
+
+  stepFile(step: number) {
+    const index = this.fileTabs.findIndex((f) => f.repo === this.files?.repo && f.path === this.files.path);
+    const next = this.fileTabs[(index + step + this.fileTabs.length) % this.fileTabs.length];
+    if (next) this.selectFile(next.path, next.repo);
+  }
+
+  /** Before quitting: asks what to do with every file that is not on disk. */
+  async leaveDrafts(): Promise<boolean> {
+    const drafts = this.drafts;
+    if (!drafts.length) return true;
+    const names = drafts.map((d) => d.path.split('/').pop()).join(', ');
+    const choice = await this.choose(t('draftsTitle', { n: drafts.length }), [names, t('unsavedBody')], t('dontSave'), t('save'));
+    if (choice !== 'safe') return choice;
+    for (const draft of drafts) if (!(await draft.save())) return false;
+    return true;
   }
 
   /** Asks what to do with unsaved changes. Returns whether the file can be left. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Download, PanelLeft, Plus, X } from '@lucide/svelte';
+  import { Download, PanelLeft, Pin, Plus, X } from '@lucide/svelte';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
 
@@ -41,7 +41,12 @@
           />
         {:else}
           <button role="tab" aria-selected={active} class="cut" title={t('renameTab')} onclick={() => (app.activeTab = tab.id)} ondblclick={() => (app.renaming = tab.id)}>{tab.name}</button>
-          <button class="icon close" aria-label={t('closeTab')} title={t('closeTab')} onclick={() => app.closeTab(tab.id)}><X size={13} /></button>
+          {#if tab.pinned}
+            <button class="icon close pinned" aria-label="{t('unpin')}: {tab.name}" title="{t('unpin')} (⌘K ⌘↩)" onclick={() => app.toggleTabPin(tab.id)}><Pin size={13} /></button>
+          {:else}
+            <button class="icon close pin" aria-label="{t('pin')}: {tab.name}" title="{t('pin')} (⌘K ⌘↩)" onclick={() => app.toggleTabPin(tab.id)}><Pin size={13} /></button>
+            <button class="icon close" aria-label={t('closeTab')} title={t('closeTab')} onclick={() => app.closeTab(tab.id)}><X size={13} /></button>
+          {/if}
         {/if}
       </div>
     {/each}
@@ -66,6 +71,8 @@
   .tab [role='tab']:hover { background: none; color: var(--ink); }
   .active { background: var(--bg); color: var(--ink); border-bottom-color: var(--accent); }
   .close { opacity: 0; width: 20px; height: 20px; }
-  .tab:hover .close, .active .close, .close:focus-visible { opacity: 1; }
+  .tab:hover .close, .active .close, .close:focus-visible, .pinned { opacity: 1; }
+  /* Only on hover: always on screen it would look pinned. */
+  .active:not(:hover) .pin:not(:focus-visible) { opacity: 0; }
   .field { width: 170px; margin: 0 6px; }
 </style>
