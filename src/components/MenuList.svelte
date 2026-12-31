@@ -2,6 +2,8 @@
   export interface MenuItem {
     label: string;
     run: () => unknown;
+    /** Shortcut that does the same, shown next to the name. */
+    keys?: string;
     disabled?: boolean;
     danger?: boolean;
     /** Draws a line above. */
@@ -66,7 +68,7 @@
     </div>
   {/if}
   {#each items as item (item.label)}
-    <button class={{ red: item.danger, divider: item.divider }} role="menuitem" disabled={item.disabled} onclick={() => { onclose(); item.run(); }}>{item.label}</button>
+    <button class={{ red: item.danger, divider: item.divider }} role="menuitem" disabled={item.disabled} onclick={() => { onclose(); item.run(); }}>{item.label}{#if item.keys}<kbd>{item.keys}</kbd>{/if}</button>
   {/each}
 </div>
 
@@ -74,6 +76,8 @@
   .cover { position: fixed; inset: 0; z-index: 30; }
   .menu { position: fixed; z-index: 31; display: grid; min-width: 190px; max-height: calc(100vh - 16px); overflow: auto; padding: 5px; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); outline: none; }
   button { text-align: left; padding: 4px 10px; }
+  [role='menuitem'] { display: flex; justify-content: space-between; gap: 24px; white-space: nowrap; }
+  kbd { font: inherit; color: var(--muted); }
   button:hover:not(:disabled), button:focus { background: var(--line); outline: none; }
   .palette { display: flex; gap: 2px; padding: 3px 5px 6px; margin-bottom: 5px; border-bottom: 1px solid var(--line); }
   .color { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; }

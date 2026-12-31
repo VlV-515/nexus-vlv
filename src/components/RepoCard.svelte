@@ -62,10 +62,13 @@
       label={t('options')}
       items={[
         ...commonItems(path),
+        { label: t(card.terminal ? 'hideTerminal' : 'showTerminal'), keys: '⌃⌘J', run: () => app.toggleTerminal(path), divider: true },
+        { label: t(card.collapsed ? 'expand' : 'collapse'), run: () => (card.collapsed = !card.collapsed) },
         { label: t('moveEarlier'), run: () => app.stepCard(path, -1), disabled: index === 0, divider: true },
         { label: t('moveLater'), run: () => app.stepCard(path, 1), disabled: index === app.order.length - 1 },
         ...sizes,
-        { label: `${t(card.pinned ? 'unpinCard' : 'pinCard')}`, run: () => app.toggleCardPin(path), divider: true },
+        { label: t(card.pinned ? 'unpinCard' : 'pinCard'), keys: '⌘K ↩', run: () => app.toggleCardPin(path), divider: true },
+        { label: t('removeFromTab'), run: () => app.toggleRepo(path), disabled: card.pinned },
       ]}
     />
     {#if card.pinned}
