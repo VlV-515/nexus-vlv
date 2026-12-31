@@ -49,7 +49,7 @@ shasum -a 256 -c $CHECKSUM_NAME
 
 ## Signing status
 
-This build is ad-hoc signed, not Developer ID signed, and not notarized, so
+This build has a local signature, not a Developer ID, and is not notarized, so
 macOS may show a Gatekeeper warning on first launch.
 
 ## Primary release
